@@ -20,17 +20,24 @@ export interface Pulse {
 const EMPTY: Pulse = { count: 0, recent: [], points: [], countries: {} };
 let local: Pulse = EMPTY; // used when there is no blob store, e.g. on a laptop
 
+const store = () => getStore({ name: "pulse", consistency: "eventual" });
+/** Never let slow storage hold a page up. */
+const within = <T,>(p: Promise<T>, what: string, ms = 2500): Promise<T> =>
+  Promise.race([p, new Promise<T>((_, no) => setTimeout(() => no(new Error(`pulse ${what} timed out`)), ms))]);
+
 async function read(): Promise<Pulse> {
   try {
-    return ((await getStore("pulse").get("state", { type: "json" })) as Pulse | null) ?? EMPTY;
-  } catch {
+    return ((await within(store().get("state", { type: "json" }), "read")) as Pulse | null) ?? EMPTY;
+  } catch (e) {
+    if (process.env.NETLIFY || process.env.NETLIFY_BLOBS_CONTEXT) console.error(e instanceof Error ? e.message : e);
     return local;
   }
 }
 async function write(p: Pulse) {
   try {
-    await getStore("pulse").setJSON("state", p);
-  } catch {
+    await within(store().setJSON("state", p), "write");
+  } catch (e) {
+    if (process.env.NETLIFY || process.env.NETLIFY_BLOBS_CONTEXT) console.error(e instanceof Error ? e.message : e);
     local = p;
   }
 }
