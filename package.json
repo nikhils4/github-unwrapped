@@ -8,6 +8,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@netlify/blobs": "^11.1.13",
     "@sentry/nextjs": "^11.26.0",
     "cobe": "^2.2.0",

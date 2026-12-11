@@ -40,6 +40,7 @@ Tap or click to move, hold to pause, or use the arrow keys.
 - **Fallback:** if the server has no token or GitHub pushes back, the page fetches the same data straight from the visitor's browser.
 - **Facts:** everything on the cards is worked out in the browser from that one response. Clock times use the viewer's time zone.
 - **Background:** the moving grid is a canvas drawing of a contribution graph that reacts to the pointer.
+- **Live counter:** the globe and the story count live in Postgres. gh-unwrapped.com uses [Neon](https://neon.com). Only totals are kept: per country and per area about 100 km across, never who looked at what.
 
 ## Run it yourself
 
@@ -60,12 +61,29 @@ GITHUB_TOKEN=your_token_here
 
 The token needs no permissions at all. Create a fine-grained token with "Public repositories (read-only)" and nothing ticked.
 
+### The live counter needs a database
+
+The globe and the "stories unwrapped" count need somewhere to live. We recommend [Neon](https://neon.com): serverless Postgres with a free plan that is plenty for this, and it is what gh-unwrapped.com runs on.
+
+1. Create a free project at [neon.com](https://neon.com).
+2. Copy the **pooled** connection string from the project dashboard.
+3. Add it to `.env.local`:
+
+```bash
+DATABASE_URL=postgresql://...
+```
+
+The tables are created on the first request. Nothing else to set up.
+
+Without `DATABASE_URL` the counter still works, but less well: on Netlify it falls back to Netlify Blobs, and anywhere else it is kept in memory and resets on every restart.
+
 ## Deploy
 
 Any host that runs Next.js works. On Netlify:
 
 ```bash
 netlify env:set GITHUB_TOKEN your_token_here
+netlify env:set DATABASE_URL your_neon_connection_string
 netlify deploy --build --prod
 ```
 
@@ -102,6 +120,7 @@ Off unless the variable is set on the host.
 
 | Variable | What it turns on |
 | --- | --- |
+| `DATABASE_URL` | Keeps the live counter and globe in Postgres. [Neon](https://neon.com) recommended. Keep it secret |
 | `NEXT_PUBLIC_POSTHOG_KEY` | Visitor counts with PostHog (`NEXT_PUBLIC_POSTHOG_HOST` if not US cloud) |
 | `NEXT_PUBLIC_SENTRY_DSN` | Error reports, tracing and session replay with Sentry |
 | `SENTRY_AUTH_TOKEN` | Build only: uploads source maps so production stack traces are readable. Keep it secret |

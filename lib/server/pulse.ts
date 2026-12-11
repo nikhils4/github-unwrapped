@@ -1,8 +1,13 @@
 import { getStore } from "@netlify/blobs";
+import { neon } from "@neondatabase/serverless";
 
 /*
  * The pulse: how many stories have been opened, who was unwrapped most recently,
  * and roughly where in the world visitors were.
+ *
+ * Where it is kept: Postgres when DATABASE_URL is set (Neon works well and has a
+ * free plan), otherwise Netlify Blobs, otherwise memory. Postgres counts each
+ * story with one atomic update, so two stories at the same moment are both kept.
  *
  * Privacy: places and names are stored apart. A dot on the globe is rounded to
  * a whole degree (about 100 km) and is never tied to a username or a visitor.
@@ -72,7 +77,7 @@ function safeAtob(s: string) {
   try { return Buffer.from(s, "base64").toString("utf8"); } catch { return ""; }
 }
 
-export async function record(login: string, geo: Geo) {
+async function recordBlob(login: string, geo: Geo) {
   const p = structuredClone(await read());
   const now = Date.now();
   // The same profile opened again within two minutes is one story, not two.
@@ -98,7 +103,7 @@ export async function record(login: string, geo: Geo) {
   await write(p);
 }
 
-export async function snapshot() {
+async function snapshotBlob() {
   const p = await read();
   const tick = Math.floor(Date.now() / TICK);
   const at = (back: number) => p.ticks?.[tick - back] || 0;
@@ -117,3 +122,91 @@ export async function snapshot() {
     hours: Array.from({ length: 24 }, (_, h) => { let n = 0; for (let i = 0; i < 6; i++) n += at((23 - h) * 6 + i); return n; }),
   };
 }
+
+/* ---------- Postgres ---------- */
+
+const DB_URL = process.env.DATABASE_URL || process.env.NETLIFY_DATABASE_URL || "";
+const sql = DB_URL ? neon(DB_URL) : null;
+
+let ready: Promise<void> | null = null;
+/** Make the tables once per server start. The first time ever, bring over what Netlify Blobs had. */
+function prepare() {
+  return (ready ??= (async () => {
+    const q = sql!;
+    await q.transaction([
+      q`CREATE TABLE IF NOT EXISTS pulse_total (id int PRIMARY KEY, n bigint NOT NULL)`,
+      q`CREATE TABLE IF NOT EXISTS pulse_country (code text PRIMARY KEY, name text NOT NULL, n int NOT NULL)`,
+      q`CREATE TABLE IF NOT EXISTS pulse_cell (lat smallint NOT NULL, lng smallint NOT NULL, n int NOT NULL, PRIMARY KEY (lat, lng))`,
+      q`CREATE TABLE IF NOT EXISTS pulse_tick (tick bigint PRIMARY KEY, n int NOT NULL)`,
+      q`CREATE TABLE IF NOT EXISTS pulse_recent (login text PRIMARY KEY, at timestamptz NOT NULL)`,
+    ]);
+    if ((await q`SELECT 1 FROM pulse_total`).length) return;
+    const old = await read();
+    // Only the server that claims the total row copies the rest, so nothing is brought over twice.
+    const claimed = await q`INSERT INTO pulse_total (id, n) VALUES (1, ${old.count}) ON CONFLICT DO NOTHING RETURNING id`;
+    if (!claimed.length || !old.count) return;
+    const countries = Object.entries(old.countries);
+    const cells = Object.entries(old.cells || {}).map(([k, n]) => [...k.split(",").map(Number), n]);
+    const ticks = Object.entries(old.ticks || {});
+    await q.transaction([
+      q`INSERT INTO pulse_country (code, name, n) SELECT * FROM unnest(${countries.map(([c]) => c)}::text[], ${countries.map(([, v]) => v.name)}::text[], ${countries.map(([, v]) => v.n)}::int[]) ON CONFLICT DO NOTHING`,
+      q`INSERT INTO pulse_cell (lat, lng, n) SELECT * FROM unnest(${cells.map((c) => c[0])}::smallint[], ${cells.map((c) => c[1])}::smallint[], ${cells.map((c) => c[2])}::int[]) ON CONFLICT DO NOTHING`,
+      q`INSERT INTO pulse_tick (tick, n) SELECT * FROM unnest(${ticks.map(([t]) => Number(t))}::bigint[], ${ticks.map(([, n]) => n)}::int[]) ON CONFLICT DO NOTHING`,
+    ]);
+  })().catch((e) => { ready = null; throw e; }));
+}
+
+async function recordPg(login: string, geo: Geo) {
+  const q = sql!;
+  await prepare();
+  // The same profile opened again within two minutes is one story, not two. One statement, so two servers cannot both count it.
+  const fresh = await q`
+    INSERT INTO pulse_recent (login, at) VALUES (${login.toLowerCase()}, now())
+    ON CONFLICT (login) DO UPDATE SET at = now() WHERE pulse_recent.at < now() - interval '2 minutes'
+    RETURNING login`;
+  if (!fresh.length) return;
+  const tick = Math.floor(Date.now() / TICK);
+  const steps = [
+    q`UPDATE pulse_total SET n = n + 1 WHERE id = 1`,
+    q`INSERT INTO pulse_tick (tick, n) VALUES (${tick}, 1) ON CONFLICT (tick) DO UPDATE SET n = pulse_tick.n + 1`,
+    q`DELETE FROM pulse_tick WHERE tick <= ${tick - 144}`,
+    q`DELETE FROM pulse_recent WHERE at < now() - interval '1 hour'`,
+  ];
+  if (geo.code) steps.push(q`
+    INSERT INTO pulse_country (code, name, n) VALUES (${geo.code}, ${geo.name || geo.code}, 1)
+    ON CONFLICT (code) DO UPDATE SET n = pulse_country.n + 1, name = CASE WHEN ${geo.name} <> '' THEN ${geo.name} ELSE pulse_country.name END`);
+  if (geo.lat != null && geo.lng != null) steps.push(q`
+    INSERT INTO pulse_cell (lat, lng, n) VALUES (${Math.round(geo.lat)}, ${Math.round(geo.lng)}, 1)
+    ON CONFLICT (lat, lng) DO UPDATE SET n = pulse_cell.n + 1`);
+  await q.transaction(steps);
+}
+
+async function snapshotPg() {
+  const q = sql!;
+  await prepare();
+  const tick = Math.floor(Date.now() / TICK);
+  const [total, countries, cells, ticks] = await q.transaction([
+    q`SELECT n FROM pulse_total WHERE id = 1`,
+    q`SELECT code, name, n FROM pulse_country ORDER BY n DESC, code`,
+    q`SELECT lat, lng, n FROM pulse_cell ORDER BY n DESC LIMIT ${MAX_CELLS}`,
+    q`SELECT tick, n FROM pulse_tick WHERE tick > ${tick - 144}`,
+  ]);
+  const per = new Map(ticks.map((t) => [Number(t.tick), Number(t.n)]));
+  const at = (back: number) => per.get(tick - back) || 0;
+  let hour = 0, day = 0;
+  for (let i = 0; i < 144; i++) { if (i < 6) hour += at(i); day += at(i); }
+  return {
+    count: Number(total[0]?.n || 0),
+    points: [] as [number, number][],
+    cells: cells.map((c) => [Number(c.lat), Number(c.lng), Number(c.n)] as [number, number, number]),
+    countries: countries.map((c) => ({ code: String(c.code), name: String(c.name), n: Number(c.n) })),
+    hour,
+    day,
+    hours: Array.from({ length: 24 }, (_, h) => { let n = 0; for (let i = 0; i < 6; i++) n += at((23 - h) * 6 + i); return n; }),
+  };
+}
+
+/** Note that a story was opened. */
+export const record = (login: string, geo: Geo) => (sql ? recordPg(login, geo) : recordBlob(login, geo));
+/** The numbers the page shows. */
+export const snapshot = () => (sql ? snapshotPg() : snapshotBlob());
