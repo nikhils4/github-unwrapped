@@ -15,8 +15,8 @@ const plural = (n, one, many = one + 's') => (n === 1 ? one : many);
 const fmtDate = (d, opt = { month: 'short', day: 'numeric', year: 'numeric' }) => new Date(d).toLocaleDateString('en-US', opt);
 const hourLabel = h => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
 const compact = n => (n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K' : nf(n));
-// Font size (in cqw) that keeps a one-line string inside the card.
-const fit = (text, max = 24, avail = 84, ratio = 0.6) => `font-size:${Math.min(max, avail / (String(text).length * ratio)).toFixed(2)}cqw`;
+// Font size (in card units) that keeps a one-line string inside the card.
+const fit = (text, max = 24, avail = 84, ratio = 0.6) => `font-size:calc(${Math.min(max, avail / (String(text).length * ratio)).toFixed(2)} * var(--u))`;
 
 /* ---------- Data ---------- */
 
@@ -151,6 +151,12 @@ function compute(d) {
   const dead = own.filter(r => now - new Date(r.pushed) > 2 * 365 * DAY).sort((a, b) => new Date(a.pushed) - new Date(b.pushed));
   s.dead = dead.length;
   s.deadPct = own.length ? (dead.length / own.length) * 100 : 0;
+  s.silences = dead.slice(0, 5).map(r => ({ name: r.name, days: Math.floor((now - new Date(r.pushed)) / DAY) }));
+  s.topRepos = own.filter(r => r.stars > 0).sort((a, b) => b.stars - a.stars).slice(0, 5);
+  s.wall = [...own].sort((a, b) => new Date(a.created) - new Date(b.created)).map(r => {
+    const age = (now - new Date(r.pushed)) / DAY;
+    return age < 90 ? 4 : age < 365 ? 3 : age < 730 ? 2 : age < 1460 ? 1 : 0;
+  });
   s.quietest = dead[0] ? { name: dead[0].name, days: Math.floor((now - new Date(dead[0].pushed)) / DAY) } : null;
   s.oneDay = own.filter(r => new Date(r.pushed) - new Date(r.created) < DAY && now - new Date(r.created) > 60 * DAY).length;
 
@@ -268,46 +274,58 @@ function weight(mb) {
 
 function buildSlides(s) {
   const S = [];
-  const add = (theme, html, extra = {}) => S.push({ theme, html, ...extra });
-  const avatar = esc(s.avatar) + (s.avatar.includes('?') ? '&' : '?') + 's=240';
+  // a = words, b = the visual beside them, c = a full-width band under both (wide screens).
+  const add = (theme, a, b = '', x = {}) => S.push({
+    theme, final: x.final,
+    cls: [x.cls, x.c ? 'wide' : '', b ? '' : 'solo'].filter(Boolean).join(' '),
+    html: `<div class="col-a">${a}</div>${x.c ? `<div class="col-c">${x.c}</div>` : ''}${b ? `<div class="col-b${x.lead ? ' lead' : ''}">${b}</div>` : ''}`,
+  });
+  const avatar = esc(s.avatar) + (s.avatar.includes('?') ? '&' : '?') + 's=400';
   const years = Math.floor(s.yearsOn);
 
   // 1. Intro
   add('ink', `
-    <div class="avatar-wrap" data-a="pop"><img src="${avatar}" alt=""></div>
     <p class="handle" data-a>@${esc(s.login)}</p>
     <h2 class="h" data-a>${esc(s.name.split(' ')[0])}, this is your GitHub. <b>Unwrapped.</b></h2>
-    <p class="p" data-a>${years >= 1 ? `${years} ${plural(years, 'year')}` : `${nf(s.daysOn)} days`}. ${nf(s.repoCount)} public ${plural(s.repoCount, 'repo')}. A few things you probably never noticed.</p>`);
+    <p class="p" data-a>${years >= 1 ? `${years} ${plural(years, 'year')}` : `${nf(s.daysOn)} days`}. ${nf(s.repoCount)} public ${plural(s.repoCount, 'repo')}. A few things you probably never noticed.</p>`,
+    `<div class="avatar-wrap" data-a="pop"><img src="${avatar}" alt=""></div>`, { lead: true });
 
   // 2. Arrival
   const idText = '#' + nf(s.id);
-  let arrival = '';
+  let arrival = '', crowd;
   if (s.earlierThan != null) {
     arrival = s.earlierThan >= 50
       ? `You got here before <b>${s.earlierThan >= 99 ? s.earlierThan.toFixed(1) : Math.floor(s.earlierThan)}%</b> of everyone on GitHub today.`
       : `${compact(s.latestId - s.id)} more people have joined since you did.`;
+    const you = Math.min(99, Math.floor(100 - s.earlierThan));
+    crowd = `<div class="crowd" data-a>${Array.from({ length: 100 }, (_, i) => `<i class="${i < you ? 'old' : i === you ? 'you' : ''}" style="--n:${i}"></i>`).join('')}</div>
+      <p class="note" data-a>Every dot is 1% of GitHub, in order of arrival. The bright one is you.</p>`;
+  } else {
+    crowd = `<div class="big" data-a="pop" style="font-size:calc(38 * var(--u))">${new Date(s.joined).getFullYear()}</div><p class="note" data-a>The year you arrived.</p>`;
   }
   add('blue', `
     <p class="k" data-a>The beginning</p>
     <h2 class="h sm" data-a>You were GitHub user</h2>
     <div class="big" data-a="wipe" style="${fit(idText, 25)}">${count(s.id, { pre: '#' })}</div>
     <p class="p" data-a>You signed up on ${fmtDate(s.joined)}. That was <b>${nf(s.daysOn)}</b> days ago.</p>
-    ${arrival ? `<p class="p" data-a>${arrival}</p>` : ''}`);
+    ${arrival ? `<p class="p" data-a>${arrival}</p>` : ''}`, crowd);
 
   // 3. Volume
   if (s.ownCount > 0) {
+    const t = s.wall.length <= 60 ? 4.6 : s.wall.length <= 150 ? 3.1 : 2.1;
     add('tomato', `
       <p class="k" data-a>The output</p>
       <h2 class="h sm" data-a>You have built</h2>
       <div class="big" data-a="pop" style="${fit(nf(s.ownCount), 44, 60)}">${count(s.ownCount)}</div>
       <h2 class="h sm" data-a>public ${plural(s.ownCount, 'repo')} of your own.</h2>
-      <p class="p" data-a>Together they weigh ${s.sizeMB >= 10 ? nf(s.sizeMB) : s.sizeMB.toFixed(1)} MB. ${weight(s.sizeMB)}</p>
+      <p class="p" data-a>Together they weigh ${s.sizeMB >= 10 ? nf(s.sizeMB) : s.sizeMB.toFixed(1)} MB. ${weight(s.sizeMB)}</p>`, `
       <div class="chips">
         <div class="chip" data-a><b>${count(s.stars)}</b><span>Stars earned</span></div>
         <div class="chip" data-a><b>${count(s.forksOfYours)}</b><span>Times forked</span></div>
         ${s.forkedCount ? `<div class="chip" data-a><b>${count(s.forkedCount)}</b><span>You forked</span></div>` : ''}
       </div>
-      ${s.partial ? '<p class="note" data-a>Counting your 300 most recent repos.</p>' : ''}`);
+      <div class="wall" data-a style="--t:${t}">${s.wall.map((l, i) => `<i data-l="${l}" style="--n:${i}"></i>`).join('')}</div>
+      <p class="note" data-a>One square per repo, oldest first. Solid means touched lately. Faded means left alone.${s.partial ? ' Counting your 300 most recent.' : ''}</p>`);
   }
 
   // 4. Languages
@@ -316,7 +334,7 @@ function buildSlides(s) {
     add('ink', `
       <p class="k" data-a>The languages</p>
       <h2 class="h" data-a>${s.langCount === 1 ? `One language. <b>${esc(top.name)}</b>.` : `You write in <b>${s.langCount}</b> languages.`}</h2>
-      <p class="p" data-a>${s.langCount === 1 ? 'Loyal to the end.' : `But <b>${esc(top.name)}</b> is home. It leads ${Math.round(top.pct)}% of your repos.`}</p>
+      <p class="p" data-a>${s.langCount === 1 ? 'Loyal to the end.' : `But <b>${esc(top.name)}</b> is home. It leads ${Math.round(top.pct)}% of your repos.`}</p>`, `
       <div class="langs">
         ${s.langs.map((l, i) => `
           <div class="lang-row" data-a>
@@ -341,16 +359,16 @@ function buildSlides(s) {
       : c.weekendPct >= 25 ? `<b>${Math.round(c.weekendPct)}%</b> of it happens on weekends.` : `Only ${Math.round(c.weekendPct)}% of it happens on weekends.`;
     add('night', `
       <p class="k" data-a>The clock</p>
-      <h2 class="h" data-a>You are a <b>${c.label.toLowerCase()}</b>.</h2>
+      <h2 class="h" data-a>You are ${/^[aeiou]/i.test(c.label) ? 'an' : 'a'} <b>${c.label.toLowerCase()}</b>.</h2>
+      <p class="p late" data-a>Most of your work lands around <b>${hourLabel(c.peak)}</b>. ${extra}</p>
+      <p class="note late" data-a>${s.clockSource === 'repos' ? `From ${nf(c.n)} repo timestamps` : `From your last ${nf(c.n)} public actions`}, in this device's time zone.</p>`, `
       <svg class="clock" viewBox="-12 -12 224 224" data-a>
         <circle cx="100" cy="100" r="42"/>
         ${bars}
         <text x="100" y="-3">12 AM</text><text x="203" y="100">6 AM</text><text x="100" y="204">12 PM</text><text x="-3" y="100">6 PM</text>
         <text class="mid" x="100" y="97">${hourLabel(c.peak)}</text>
         <text class="mid2" x="100" y="114">PEAK HOUR</text>
-      </svg>
-      <p class="p" data-a>Most of your work lands around <b>${hourLabel(c.peak)}</b>. ${extra}</p>
-      <p class="note" data-a>${s.clockSource === 'repos' ? `From ${nf(c.n)} repo timestamps` : `From your last ${nf(c.n)} public actions`}, in this device's time zone.</p>`);
+      </svg>`);
   }
 
   // 6. The year
@@ -362,14 +380,13 @@ function buildSlides(s) {
     add('forest', `
       <p class="k" data-a>The last 12 months</p>
       <div class="big" data-a="wipe" style="${fit(nf(y.total), 30, 84)}">${count(y.total)}</div>
-      <h2 class="h sm" data-a>contributions. About ${(y.total / y.days.length).toFixed(1)} every single day.</h2>
-      <div class="heat" data-a>${cells}</div>
+      <h2 class="h sm" data-a>contributions. About ${(y.total / y.days.length).toFixed(1)} every single day.</h2>`, `
       <div class="chips">
         <div class="chip" data-a><b>${count(y.longest)}</b><span>Day streak</span></div>
         <div class="chip" data-a><b>${count(y.best.n)}</b><span>On ${fmtDate(parseDay(y.best.date), { month: 'short', day: 'numeric' })}</span></div>
         <div class="chip" data-a><b>${y.weekday.slice(0, 3)}</b><span>Best weekday</span></div>
         <div class="chip" data-a><b>${count(y.off)}</b><span>Days off</span></div>
-      </div>`);
+      </div>`, { c: `<div class="heat" data-a>${cells}</div>` });
   }
 
   // 7. Graveyard
@@ -379,15 +396,16 @@ function buildSlides(s) {
         <p class="k" data-a>The graveyard</p>
         <div class="big" data-a="pop" style="${fit(nf(s.dead), 44, 60)}">${count(s.dead)}</div>
         <h2 class="h sm" data-a>${plural(s.dead, 'repo has', 'repos have')} not been touched in over two years.</h2>
-        <p class="p" data-a>That is <b>${Math.round(s.deadPct)}%</b> of everything you made.</p>
-        <div class="cards">
-          <div class="card" data-a><b style="${fit(s.quietest.name, 7.4, 70, 0.56)}">${esc(s.quietest.name)}</b><span>Quietest of all. Silent for ${nf(s.quietest.days)} days.</span></div>
-          ${s.oneDay >= 2 ? `<div class="card" data-a><b>${nf(s.oneDay)} one day wonders</b><span>Started, pushed the same day, never opened again.</span></div>` : ''}
-        </div>`);
+        <p class="p" data-a>That is <b>${Math.round(s.deadPct)}%</b> of everything you made.</p>`, `
+        <p class="k" data-a>The longest silences</p>
+        <div class="rows" style="margin-top:0">
+          ${s.silences.map(r => `<div class="row" data-a><span>${esc(r.name)}</span><em>${nf(r.days)} days</em></div>`).join('')}
+        </div>
+        ${s.oneDay >= 2 ? `<div class="cards"><div class="card" data-a><b>${nf(s.oneDay)} one day wonders</b><span>Started, pushed the same day, never opened again.</span></div></div>` : ''}`);
     } else {
       add('teal', `
         <p class="k" data-a>The graveyard</p>
-        <div class="big" data-a="pop" style="font-size:44cqw">0</div>
+        <div class="big" data-a="pop" style="font-size:calc(44 * var(--u))">0</div>
         <h2 class="h sm" data-a>abandoned repos. Everything you own was touched in the last two years.</h2>
         <p class="p" data-a>Almost nobody can say that.</p>`);
     }
@@ -397,12 +415,21 @@ function buildSlides(s) {
   if (s.topRepo) {
     const r = s.topRepo;
     const share = s.stars ? (r.stars / s.stars) * 100 : 0;
+    const side = s.topRepos.length >= 2 ? `
+      <p class="k" data-a>Your top ${s.topRepos.length}</p>
+      <div class="langs rank" style="margin-top:0">
+        ${s.topRepos.map(t => `
+          <div class="lang-row" data-a>
+            <span>${esc(t.name)}</span><em>${compact(t.stars)} ★</em>
+            <div class="lang-bar"><i style="--w:${Math.max(4, Math.sqrt(t.stars / r.stars) * 100)}%"></i></div>
+          </div>`).join('')}
+      </div>` : `<div class="big" data-a="pop" style="${fit(compact(r.stars) + ' ★', 40, 80)}">${compact(r.stars)} ★</div>`;
     add('sun', `
       <p class="k" data-a>The crown jewel</p>
       <h2 class="h sm" data-a>People love this one most.</h2>
       <div class="big wrap" data-a="wipe" style="${fit(r.name, 17, 84, 0.58)}">${esc(r.name)}</div>
       <p class="p" data-a><b>${nf(r.stars)}</b> ${plural(r.stars, 'star')}. ${s.ownCount > 1 && share >= 20 ? `That is ${Math.round(share)}% of all the stars you have.` : `Forked ${nf(r.forks)} ${plural(r.forks, 'time')}.`}</p>
-      <p class="p" data-a>You started it on ${fmtDate(r.created)}${r.lang ? `, in ${esc(r.lang)}` : ''}.</p>`);
+      <p class="p" data-a>You started it on ${fmtDate(r.created)}${r.lang ? `, in ${esc(r.lang)}` : ''}.</p>`, side);
   } else if (s.oldest) {
     const r = s.oldest;
     const age = (Date.now() - new Date(r.created)) / DAY;
@@ -410,7 +437,8 @@ function buildSlides(s) {
       <p class="k" data-a>Where it started</p>
       <h2 class="h sm" data-a>Your oldest public repo is</h2>
       <div class="big wrap" data-a="wipe" style="${fit(r.name, 17, 84, 0.58)}">${esc(r.name)}</div>
-      <p class="p" data-a>Created on ${fmtDate(r.created)}. It is <b>${age >= 365 ? (age / 365.25).toFixed(1) + ' years' : nf(age) + ' days'}</b> old.</p>`);
+      <p class="p" data-a>Created on ${fmtDate(r.created)}. It is <b>${age >= 365 ? (age / 365.25).toFixed(1) + ' years' : nf(age) + ' days'}</b> old.</p>`,
+      `<div class="big" data-a="pop" style="font-size:calc(38 * var(--u))">${new Date(r.created).getFullYear()}</div>`);
   }
 
   // 9. Oddities
@@ -423,12 +451,13 @@ function buildSlides(s) {
   if (s.noDesc >= 3) odd.push([`${nf(s.noDesc)} mysteries`, 'Repos with no description at all.']);
   if (s.hotRepo && s.eventCount >= 20) odd.push([esc(s.hotRepo.name), `Your current obsession. ${nf(s.hotRepo.n)} of your last ${nf(s.eventCount)} actions.`]);
   if (odd.length >= 2) {
+    const n = odd.length >= 4 ? 4 : 2;
     add('pink', `
       <p class="k" data-a>The odd bits</p>
-      <h2 class="h" data-a>Things nobody told you.</h2>
-      <div class="cards">
-        ${odd.slice(0, 4).map(([b, t]) => `<div class="card tilt" data-a="pop"><b style="${fit(b.replace(/&[^;]+;/g, 'x'), 7.4, 72, 0.55)}">${b}</b><span>${t}</span></div>`).join('')}
-      </div>`);
+      <h2 class="h" data-a>Things nobody told you.</h2>`, '', {
+      c: `<div class="cards two">
+        ${odd.slice(0, n).map(([b, t]) => `<div class="card tilt" data-a="pop"><b style="${fit(b.replace(/&[^;]+;/g, 'x'), 7.4, 72, 0.55)}">${b}</b><span>${t}</span></div>`).join('')}
+      </div>` });
   }
 
   // 10. Final
@@ -436,15 +465,15 @@ function buildSlides(s) {
   add('ink', `
     <img class="avatar-sm" data-a="pop" src="${avatar}" alt="">
     <p class="k" data-a>@${esc(s.login)} is</p>
-    <div class="big wrap" data-a="wipe" style="font-size:${s.type.title.length > 16 ? 13 : 15.5}cqw;margin-top:0">${esc(s.type.title)}</div>
+    <div class="big wrap" data-a="wipe" style="font-size:calc(${s.type.title.length > 16 ? 13 : 15.5} * var(--u));margin-top:0">${esc(s.type.title)}</div>
     <p class="p" data-a style="margin-top:0">${esc(s.type.line)}</p>
-    <div class="grid">
-      ${tiles.map(([v, l]) => `<div class="chip" data-a><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}
-    </div>
-    <div class="actions" data-a>
+    <div class="actions late" data-a>
       <button type="button" class="primary" data-act="save">Save image</button>
       <button type="button" data-act="link">Copy link</button>
       <button type="button" data-act="again">Try another</button>
+    </div>`, `
+    <div class="grid">
+      ${tiles.map(([v, l]) => `<div class="chip" data-a><b style="${fit(v, 5.6, 30, 0.58)}">${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}
     </div>`, { final: true, cls: 'final' });
 
   return S;
@@ -496,6 +525,7 @@ function go(i) {
   story.i = i;
   story.elapsed = 0;
   $('#stage').dataset.theme = story.slides[i].theme;
+  $('#stage').dataset.pos = i === 0 ? 'first' : i === story.slides.length - 1 ? 'last' : '';
   $$('#slides .slide').forEach((el, k) => el.classList.toggle('active', k === i));
   $$('#bars b').forEach((b, k) => (b.style.width = k < i ? '100%' : '0%'));
   runCounters($(`#slides .slide[data-i="${i}"]`));
@@ -720,7 +750,16 @@ stage.addEventListener('pointercancel', release);
 stage.addEventListener('pointerleave', release);
 stage.addEventListener('contextmenu', e => e.preventDefault());
 
+stage.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse') return;
+  const box = stage.getBoundingClientRect();
+  stage.style.setProperty('--mx', (((e.clientX - box.left) / box.width) * 2 - 1).toFixed(3));
+  stage.style.setProperty('--my', (((e.clientY - box.top) / box.height) * 2 - 1).toFixed(3));
+});
+
 stage.addEventListener('click', e => {
+  const nav = e.target.closest('[data-nav]');
+  if (nav) return go(story.i + Number(nav.dataset.nav));
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (!act) return;
   const btn = e.target.closest('[data-act]');
