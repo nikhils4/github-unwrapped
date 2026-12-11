@@ -1,4 +1,4 @@
-/* Everything comes from public endpoints, called from the visitor's browser. No login, no server. */
+/* Public data only, no login. Tries the site's server first (see lib/server/profile.ts), then falls back to calling GitHub from the visitor's browser. */
 
 const API = "https://api.github.com";
 const CONTRIB = "https://github-contributions-api.jogruber.de/v4/";
@@ -69,6 +69,20 @@ export async function load(login: string): Promise<Raw> {
     const c = JSON.parse(sessionStorage.getItem(key) || "null");
     if (c) return c;
   } catch {}
+
+  // First choice: the site's own server, which has a far bigger allowance and a shared cache.
+  // If it has no token or GitHub pushes back, carry on and fetch from this browser instead.
+  try {
+    const r = await fetch("/api/profile/" + encodeURIComponent(login.toLowerCase()));
+    if (r.ok) {
+      const data: Raw = await r.json();
+      try { sessionStorage.setItem(key, JSON.stringify(data)); } catch {}
+      return data;
+    }
+    if (r.status === 404 && (await r.json()).error === "not-found") throw new WrapError("No one on GitHub has that username.");
+  } catch (e) {
+    if (e instanceof WrapError) throw e;
+  }
 
   const usr = await gh("/users/" + encodeURIComponent(login));
   const pages = Math.min(3, Math.max(1, Math.ceil(usr.public_repos / 100)));
