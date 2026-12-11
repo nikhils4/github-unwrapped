@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useSpring, type Variants } from "motion/react";
 import Field, { type FieldHandle } from "./Field";
+import { REPO_URL } from "@/lib/site";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 
@@ -178,6 +179,21 @@ export default function Home({ onSubmit, busy, error, initial }: {
     >
       <div className="home-blobs" aria-hidden="true"><i /><i /><i /></div>
       <Field ref={field} className="field" />
+
+      <motion.a
+        className="star"
+        href={REPO_URL}
+        target="_blank"
+        rel="noreferrer"
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.9, duration: 0.7, ease: EASE }}
+        whileHover={{ scale: 1.06 }}
+        whileTap={{ scale: 0.95 }}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        <span aria-hidden="true">★</span> Star on GitHub
+      </motion.a>
 
       <div className="home-grid">
         <div className="home-inner">

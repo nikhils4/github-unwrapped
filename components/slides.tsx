@@ -3,6 +3,7 @@
 import { cloneElement, isValidElement, useState, type ReactElement, type ReactNode } from "react";
 import { DAY, compact, fit, fmtDate, hourLabel, nf, parseDay, plural, u } from "@/lib/format";
 import { makeImage } from "@/lib/shareImage";
+import { REPO_URL } from "@/lib/site";
 import { summaryTiles, type Stats } from "@/lib/stats";
 
 export interface SlideDef {
@@ -79,11 +80,16 @@ function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
   };
 
   return (
+    <>
     <div className="actions late" data-a="">
       <button type="button" className="primary" onClick={saveImage}>{save}</button>
       <button type="button" onClick={() => navigator.clipboard.writeText(location.href).then(() => flash(setLink, "Copied", "Copy link"), () => flash(setLink, "Copy failed", "Copy link"))}>{link}</button>
       <button type="button" onClick={onClose}>Try another</button>
     </div>
+    <a className="star-line late" data-a="" href={REPO_URL} target="_blank" rel="noreferrer">
+      <span aria-hidden="true">★</span> Liked it? Star the project on GitHub
+    </a>
+    </>
   );
 }
 

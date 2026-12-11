@@ -418,3 +418,26 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   .clock line.bar { stroke-dashoffset: 0; }
   .crowd i.you, .dcard::after { animation: none; }
 }
+
+/* ---------- Star on GitHub ---------- */
+
+.star {
+  position: absolute; z-index: 3; top: 20px; right: 20px;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 16px; border-radius: 999px;
+  font-family: var(--mono); font-size: 13px; color: var(--paper); text-decoration: none;
+  background: rgba(11, 11, 15, .55); border: 1px solid rgba(255, 255, 255, .22);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  transition: border-color .2s, background .2s;
+}
+.star:hover { border-color: var(--lime); background: rgba(11, 11, 15, .75); }
+.star span { color: var(--lime); font-size: 15px; }
+
+.star-line {
+  display: block; margin-top: calc(3.4 * var(--u)); text-align: center;
+  font-family: var(--mono); font-size: calc(2.9 * var(--u)); letter-spacing: .04em;
+  color: var(--fg); opacity: .75; text-decoration: none;
+}
+.star-line:hover { text-decoration: underline; }
+.star-line span { color: var(--ac); }
+@media (min-aspect-ratio: 4/3) { .star-line { text-align: left; } }
