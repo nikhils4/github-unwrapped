@@ -11,6 +11,8 @@ const SLIDE_MS = 9000;
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 const SPRING = { type: "spring", bounce: 0.3, duration: 0.95 } as const;
 type Point = { x: number; y: number };
+/** Phones and tablets: skip blur and clipping, which their browsers cannot animate smoothly. */
+const touch = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
 /**
  * Bring one card on stage. Every [data-a] element arrives in order, then the
@@ -25,6 +27,9 @@ function enter(root: HTMLElement) {
   };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
 
+  // Blur is the costly part on a phone. Leave it out there.
+  const lite = touch();
+  const soft = (from: string) => (lite ? {} : { filter: [from, "blur(0px)"] });
   const running: { stop: () => void }[] = [];
   const run = (target: Element | Element[], keyframes: Record<string, unknown>, options: Record<string, unknown>) => {
     if (Array.isArray(target) && !target.length) return;
@@ -32,17 +37,17 @@ function enter(root: HTMLElement) {
   };
 
   all<HTMLElement>("[data-a]").forEach((el, k) => {
-    const d = 0.2 + k * 0.1;
+    const d = lite ? 0.08 + k * 0.07 : 0.2 + k * 0.1;
     const kind = el.dataset.a;
 
     if (el.classList.contains("h")) {
-      run(all(".w", el), { opacity: [0, 1], y: [30, 0], rotate: [6, 0], filter: ["blur(10px)", "blur(0px)"] }, { ...SPRING, delay: stagger(0.05, { startDelay: d }) });
+      run(all(".w", el), { opacity: [0, 1], y: [30, 0], rotate: [6, 0], ...soft("blur(10px)") }, { ...SPRING, delay: stagger(0.05, { startDelay: d }) });
     } else if (kind === "pop") {
       run(el, { opacity: [0, 1], scale: [0.4, 1], rotate: [-10, 0] }, { type: "spring", bounce: 0.5, duration: 1, delay: d });
     } else if (kind === "wipe") {
-      run(el, { opacity: [0, 1], x: [-28, 0], clipPath: ["inset(-20% 100% -20% -5%)", "inset(-20% -5% -20% -5%)"] }, { duration: 0.95, ease: EASE, delay: d });
+      run(el, { opacity: [0, 1], x: [-28, 0], ...(lite ? {} : { clipPath: ["inset(-20% 100% -20% -5%)", "inset(-20% -5% -20% -5%)"] }) }, { duration: lite ? 0.6 : 0.95, ease: EASE, delay: d });
     } else {
-      run(el, { opacity: [0, 1], y: [36, 0], filter: ["blur(10px)", "blur(0px)"] }, { ...SPRING, delay: d });
+      run(el, { opacity: [0, 1], y: [36, 0], ...soft("blur(10px)") }, { ...SPRING, delay: d });
     }
 
     for (const c of all<HTMLElement>("[data-count]", el)) {
@@ -78,7 +83,7 @@ function SlideView({ def }: { def: SlideDef }) {
     <motion.section
       ref={ref}
       className={["slide", def.cls, def.c ? "wide" : "", def.b ? "" : "solo", present ? "" : "leaving"].filter(Boolean).join(" ")}
-      exit={{ opacity: 0, scale: 0.96, filter: "blur(12px)", transition: { duration: 0.3, ease: "easeOut" } }}
+      exit={{ opacity: 0, scale: 0.96, ...(touch() ? {} : { filter: "blur(12px)" }), transition: { duration: touch() ? 0.2 : 0.3, ease: "easeOut" } }}
     >
       <div className="col-a">{def.a}</div>
       {def.c && <div className="col-c">{def.c}</div>}
@@ -199,14 +204,15 @@ export default function Story({ stats, origin, onClose }: { stats: Stats; origin
 
   const reveal = (r: number) => `circle(${r}px at ${origin.x}px ${origin.y}px)`;
   const theme = slides[i].theme;
+  const lite = touch();
 
   return (
     <motion.div
       className="story"
-      initial={{ clipPath: reveal(0) }}
-      animate={{ clipPath: reveal(Math.hypot(innerWidth, innerHeight)), transitionEnd: { clipPath: "none" } }}
+      initial={lite ? { opacity: 0, scale: 0.94 } : { clipPath: reveal(0) }}
+      animate={lite ? { opacity: 1, scale: 1 } : { clipPath: reveal(Math.hypot(innerWidth, innerHeight)), transitionEnd: { clipPath: "none" } }}
       exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.35 } }}
-      transition={{ duration: 0.9, ease: [0.5, 0, 0.2, 1] }}
+      transition={lite ? { duration: 0.4, ease: EASE } : { duration: 0.9, ease: [0.5, 0, 0.2, 1] }}
     >
       <div
         ref={stage}
@@ -235,13 +241,15 @@ export default function Story({ stats, origin, onClose }: { stats: Stats; origin
             key={i}
             className="wipe"
             data-theme={theme}
-            initial={{ clipPath: `circle(0px at ${wipe.x}px ${wipe.y}px)` }}
-            animate={{ clipPath: `circle(${wipe.r}px at ${wipe.x}px ${wipe.y}px)` }}
-            transition={{ duration: 0.8, ease: [0.3, 0.7, 0.2, 1] }}
+            // A round sheet that grows from the tap. Only its size changes, which every phone animates smoothly.
+            style={{ left: wipe.x - wipe.r, top: wipe.y - wipe.r, width: wipe.r * 2, height: wipe.r * 2 }}
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ duration: lite ? 0.55 : 0.8, ease: [0.3, 0.7, 0.2, 1] }}
           />
         )}
         <div className="deco" aria-hidden="true"><i /><i /><i /></div>
-        <Field ref={field} className="field2" tint={tint} strength={0.2} />
+        <Field ref={field} className="field2" tint={tint} strength={0.2} half={lite} />
 
         <div className="bars">
           {slides.map((_, k) => <span key={k}><b ref={(el) => { bars.current[k] = el; }} /></span>)}

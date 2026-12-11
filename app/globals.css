@@ -395,7 +395,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 /* The grid stays out from behind the words and only shows toward the edges. */
 .field { -webkit-mask-image: radial-gradient(ellipse 70% 66% at 50% 48%, transparent 45%, rgba(0, 0, 0, .85) 100%); mask-image: radial-gradient(ellipse 70% 66% at 50% 48%, transparent 45%, rgba(0, 0, 0, .85) 100%); }
 .field2 { -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 30%, #000 100%); mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 30%, #000 100%); }
-.wipe { position: absolute; inset: 0; background: var(--bg); }
+.wipe { position: absolute; border-radius: 50%; background: var(--bg); will-change: transform; pointer-events: none; }
 .h .w { display: inline-block; opacity: 0; }
 .slide .h[data-a] { opacity: 1; }
 .k + .rows, .k + .langs { margin-top: 0; }

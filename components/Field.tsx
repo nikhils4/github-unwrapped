@@ -16,7 +16,7 @@ const LEVELS = [0.05, 0.16, 0.34, 0.58, 0.82, 1];
  * slow waves, glow under the pointer and ripple when asked.
  * Without `tint` it runs in colour (landing page). With `tint` it is one quiet colour (story).
  */
-export default function Field({ ref, tint, strength = 1, speed = 1, calm: quiet = false, className }: { ref?: Ref<FieldHandle>; tint?: string; strength?: number; speed?: number; /** No squares flaring up on their own. */ calm?: boolean; className?: string }) {
+export default function Field({ ref, tint, strength = 1, speed = 1, calm: quiet = false, half = false, className }: { ref?: Ref<FieldHandle>; tint?: string; strength?: number; speed?: number; /** No squares flaring up on their own. */ calm?: boolean; /** Draw every other frame, to leave a phone room for the cards. */ half?: boolean; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const live = useRef({ px: -9999, py: -9999, ripples: [] as { x: number; y: number; t: number; power: number }[], t: 0, clock: 0, tint, strength, speed, quiet });
   live.current.speed = speed;
@@ -42,7 +42,7 @@ export default function Field({ ref, tint, strength = 1, speed = 1, calm: quiet 
     const s = live.current;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let w = 0, h = 0, step = 24, cols = 0, rows = 0, seeds = new Float32Array(0);
-    let raf = 0, last = performance.now();
+    let raf = 0, last = performance.now(), tick = 0;
 
     const size = () => {
       const r = cv.getBoundingClientRect();
@@ -100,7 +100,7 @@ export default function Field({ ref, tint, strength = 1, speed = 1, calm: quiet 
       s.t += dt * s.speed; // the slow waves
       s.clock += dt;       // ripples always travel at full speed
       last = now;
-      draw();
+      if (!half || (tick++ & 1) === 0) draw();
       if (!calm) raf = requestAnimationFrame(frame);
     };
 
