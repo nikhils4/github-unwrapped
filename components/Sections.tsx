@@ -6,6 +6,7 @@ import { animate, motion, useInView } from "motion/react";
 import Globe from "./Globe";
 import { CARDS, FAQ, FEATURED } from "@/lib/faq";
 import { nf } from "@/lib/format";
+import { BACKERS } from "@/lib/logos";
 import { AUTHOR, AUTHOR_URL, REPO_URL } from "@/lib/site";
 
 interface PulseData { count: number; points: [number, number][]; countries: { code: string; name: string; n: number }[] }
@@ -89,6 +90,22 @@ function Pulse() {
 export default function Sections({ onPick, busy }: { onPick: Pick; busy: boolean }) {
   return (
     <div className="below" data-busy={busy || undefined}>
+      <section className="backers" aria-label="Who backs this project">
+        <p className="kicker">Backed by</p>
+        <div>
+          {BACKERS.map((b) => (
+            <motion.a key={b.name} href={b.href} target="_blank" rel="noreferrer" {...reveal} whileHover={{ y: -4 }}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={b.path} /></svg>
+              <span><em>{b.role}</em>{b.name}</span>
+            </motion.a>
+          ))}
+          <motion.a className="open" href={`${REPO_URL}/issues/new?title=${encodeURIComponent("Backing GitHub Unwrapped")}`} target="_blank" rel="noreferrer" {...reveal} whileHover={{ y: -4 }}>
+            <i aria-hidden="true">+</i>
+            <span><em>Open spot</em>Your logo here</span>
+          </motion.a>
+        </div>
+      </section>
+
       <Pulse />
 
       <section className="band" aria-labelledby="ex-h">
