@@ -88,7 +88,7 @@ netlify deploy --build --prod
 
 [Netlify](https://www.netlify.com) for hosting · [Next.js](https://nextjs.org) · [React](https://react.dev) · [Motion](https://motion.dev) · [GitHub's public API](https://docs.github.com/en/graphql)
 
-This site is deployed on [Netlify](https://www.netlify.com).
+This site is powered by [Netlify](https://www.netlify.com).
 
 ## Contributing
 
