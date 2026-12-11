@@ -14,6 +14,13 @@ if (dsn) {
     replaysOnErrorSampleRate: 1.0,
     // No IP addresses or other visitor identity.
     dataCollection: { userInfo: false },
+    // Noise from visitors' browser extensions, not from this site.
+    ignoreErrors: [
+      "Could not establish connection. Receiving end does not exist.",
+      "The message port closed before a response was received.",
+      "Extension context invalidated.",
+    ],
+    denyUrls: [/^chrome-extension:\/\//, /^moz-extension:\/\//, /^safari-(web-)?extension:\/\//],
   });
 
   // Session Replay is big, so it loads after the page is up.
