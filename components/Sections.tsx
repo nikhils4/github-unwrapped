@@ -8,7 +8,7 @@ import { CARDS, FAQ, FEATURED } from "@/lib/faq";
 import { nf } from "@/lib/format";
 import { AUTHOR, AUTHOR_URL, REPO_URL } from "@/lib/site";
 
-interface PulseData { count: number; recent: string[]; points: [number, number][]; countries: { code: string; name: string; n: number }[] }
+interface PulseData { count: number; points: [number, number][]; countries: { code: string; name: string; n: number }[] }
 
 const reveal = {
   initial: { opacity: 0, y: 40 },
@@ -40,8 +40,8 @@ function Person({ login, onPick, children, ...rest }: { login: string; onPick: P
   );
 }
 
-/** The live part: a globe of where stories were opened, a running count, and who was unwrapped last. */
-function Pulse({ onPick }: { onPick: Pick }) {
+/** The live part: a globe of where stories were opened, a running count, and the top countries. No names. */
+function Pulse() {
   const [data, setData] = useState<PulseData | null>(null);
   const number = useRef<HTMLSpanElement>(null);
   const seen = useInView(number, { once: true });
@@ -61,31 +61,15 @@ function Pulse({ onPick }: { onPick: Pick }) {
     return () => run.stop();
   }, [seen, data]);
 
-  const busyEnough = (data?.count ?? 0) >= 25;
-
   return (
     <section className="band pulse" aria-labelledby="pulse-h">
       <motion.div className="pulse-text" {...reveal}>
         <p className="kicker"><i className="live" /> Live</p>
         <h2 id="pulse-h">Unwrapped around the world.</h2>
-        {/* Early on there is no crowd to show off. Say so, and never pad the numbers. */}
-        <p className="count" hidden={!busyEnough}><span ref={number}>0</span> stories opened so far</p>
-        {!busyEnough && <p className="count">Just launched. Be one of the first dots on the globe.</p>}
+        <p className="count" hidden={!data?.count}><span ref={number}>0</span> {data?.count === 1 ? "story" : "stories"} opened so far</p>
+        {data && !data.count && <p className="count">Just launched. Be the first dot on the globe.</p>}
 
-        {!!data?.recent.length && (
-          <>
-            <h3>Latest unwrapped</h3>
-            <div className="faces">
-              {data.recent.slice(0, 16).map((login) => (
-                <motion.span key={login} layout initial={{ scale: 0 }} animate={{ scale: 1 }} whileHover={{ scale: 1.18, y: -4 }}>
-                  <Person login={login} onPick={onPick} title={`@${login}`}><img src={face(login)} alt={`@${login}`} loading="lazy" /></Person>
-                </motion.span>
-              ))}
-            </div>
-          </>
-        )}
-
-        {busyEnough && !!data?.countries.length && (
+        {!!data?.countries.length && (
           <>
             <h3>Where from</h3>
             <ul className="places">
@@ -105,7 +89,7 @@ function Pulse({ onPick }: { onPick: Pick }) {
 export default function Sections({ onPick, busy }: { onPick: Pick; busy: boolean }) {
   return (
     <div className="below" data-busy={busy || undefined}>
-      <Pulse onPick={onPick} />
+      <Pulse />
 
       <section className="band" aria-labelledby="ex-h">
         <motion.div {...reveal}>

@@ -10,7 +10,7 @@ import { getStore } from "@netlify/blobs";
 
 export interface Pulse {
   count: number;
-  /** Latest unwrapped usernames, newest first. */
+  /** Recently unwrapped usernames, kept only so a repeat within ten minutes is not counted twice. Never sent out. */
   recent: { login: string; at: number }[];
   /** Rough [lat, lng] of recent visitors, newest first. */
   points: [number, number][];
@@ -85,7 +85,6 @@ export async function snapshot() {
   const p = await read();
   return {
     count: p.count,
-    recent: p.recent.map((r) => r.login),
     points: p.points,
     countries: Object.entries(p.countries).map(([code, c]) => ({ code, ...c })).sort((a, b) => b.n - a.n).slice(0, 6),
   };
