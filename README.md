@@ -84,6 +84,15 @@ netlify deploy --build --prod
 | `lib/github.ts` | Browser loading and fallback |
 | `lib/shareImage.ts` | The saved image |
 
+## Optional services
+
+Off unless the variable is set on the host.
+
+| Variable | What it turns on |
+| --- | --- |
+| `NEXT_PUBLIC_POSTHOG_KEY` | Visitor counts with PostHog (`NEXT_PUBLIC_POSTHOG_HOST` if not US cloud) |
+| `NEXT_PUBLIC_SENTRY_DSN` | Error reports with Sentry |
+
 ## Powered by
 
 This site is powered by [Netlify](https://www.netlify.com).

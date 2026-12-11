@@ -4,6 +4,7 @@ import { cloneElement, isValidElement, useEffect, useRef, useState, type ReactEl
 import { DAY, compact, fit, fmtDate, hourLabel, nf, parseDay, plural, u } from "@/lib/format";
 import { makeImage } from "@/lib/shareImage";
 import { REPO_URL, SITE_URL } from "@/lib/site";
+import { track } from "@/lib/track";
 import { summaryTiles, type Stats } from "@/lib/stats";
 
 export interface SlideDef {
@@ -89,6 +90,7 @@ function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       }
       flash(setSave, "Saved", "Save image");
+      track("card_saved");
     } catch {
       flash(setSave, "Could not save", "Save image");
     }
@@ -100,6 +102,7 @@ function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
    * the card on the clipboard and open the post box, ready for a paste.
    */
   const post = (e: React.MouseEvent, set: (s: string) => void, back: string) => {
+    track("share_clicked", { to: back });
     if (phone() && navigator.share) {
       e.preventDefault();
       picture().then((blob) => {
@@ -122,7 +125,7 @@ function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
       .then(open);
   };
 
-  const copy = () => navigator.clipboard.writeText(url).then(() => flash(setLink, "Copied", "Copy link"), () => flash(setLink, "Copy failed", "Copy link"));
+  const copy = () => navigator.clipboard.writeText(url).then(() => { track("link_copied"); flash(setLink, "Copied", "Copy link"); }, () => flash(setLink, "Copy failed", "Copy link"));
 
   return (
     <>

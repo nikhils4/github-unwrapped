@@ -615,6 +615,3 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .backers svg { width: 34px; height: 34px; fill: var(--lime); flex: none; }
 .backers span { font-weight: 800; font-size: 20px; letter-spacing: -.02em; line-height: 1.1; }
 .backers em { display: block; font-style: normal; font-family: var(--mono); font-weight: 500; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; opacity: .55; margin-bottom: 4px; }
-.backers a.open { background: none; border-style: dashed; border-color: rgba(255, 255, 255, .25); opacity: .75; }
-.backers a.open:hover { opacity: 1; }
-.backers a.open i { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-size: 22px; color: var(--lime); border: 1px dashed rgba(198, 255, 61, .6); }

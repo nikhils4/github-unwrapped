@@ -6,6 +6,7 @@ import Home from "./Home";
 import Story from "./Story";
 import { WrapError, load, type Raw } from "@/lib/github";
 import { compute, type Stats } from "@/lib/stats";
+import { track } from "@/lib/track";
 
 type Point = { x: number; y: number };
 const TITLE = "GitHub Unwrapped: Your GitHub Wrapped as an Animated Story";
@@ -41,6 +42,7 @@ export default function Unwrapped({ preset = "", initial, missing, children }: {
     setOrigin(from);
     setStats(result);
     note(result.login);
+    track("story_opened");
   }, []);
 
   const unwrap = useCallback(async (raw: string, from: Point) => {
