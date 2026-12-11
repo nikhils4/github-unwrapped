@@ -110,7 +110,7 @@ Off unless the variable is set on the host.
 
 This site is powered by [Netlify](https://www.netlify.com).
 
-Error monitoring is supported by [Sentry](https://sentry.io), through their sponsored plan for open source.
+Error monitoring is sponsored by [Sentry](https://sentry.io), through their sponsored plan for open source.
 
 The domain is sponsored by [ChainPatrol](https://chainpatrol.com).
 
