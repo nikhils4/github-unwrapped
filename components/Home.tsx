@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValue, useSpring, type Variants } from "motion/react";
 import Field, { type FieldHandle } from "./Field";
 import Sections from "./Sections";
-import { BACKERS } from "@/lib/logos";
+import { BACKERS, BackerLogo } from "@/lib/logos";
 import { REPO_URL } from "@/lib/site";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
@@ -39,34 +39,43 @@ function Letters({ text }: { text: string }) {
   );
 }
 
-/* Who backs the project: a light chip with a turning rim of colour. The names flip over one at a time. */
+/*
+ * Who backs the project: one light bar with a turning rim of colour, every backer in it at once.
+ * Wide screens show each name. Narrow screens show the logos, and one name at a time flips beside them.
+ */
 function Backers() {
   const [i, setI] = useState(0);
   useEffect(() => {
     if (BACKERS.length < 2) return;
-    const t = setInterval(() => setI((n) => (n + 1) % BACKERS.length), 3400);
+    const t = setInterval(() => setI((n) => (n + 1) % BACKERS.length), 2800);
     return () => clearInterval(t);
   }, []);
-  const b = BACKERS[i];
-  if (!b) return <span />;
+  const on = BACKERS[i];
+  if (!on) return <span />;
   return (
-    <a className="backer" href={b.href} target="_blank" rel="noreferrer" style={{ "--brand": b.color } as React.CSSProperties}>
-      <span className="backer-face">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span
-            key={b.name}
-            className="backer-in"
-            initial={{ rotateX: -90, opacity: 0 }}
-            animate={{ rotateX: 0, opacity: 1 }}
-            exit={{ rotateX: 90, opacity: 0 }}
-            transition={{ duration: 0.32, ease: EASE }}
-          >
-            <svg viewBox={b.box || "0 0 24 24"} aria-hidden="true"><path d={b.path} /></svg>
-            <span><em>{b.role}</em><b>{b.name}</b></span>
-          </motion.span>
-        </AnimatePresence>
-      </span>
-    </a>
+    <div className="backer" style={{ "--brand": on.color } as React.CSSProperties} aria-label="Who backs this project">
+      <div className="backer-face">
+        {BACKERS.map((b, k) => (
+          <a key={b.name} className={k === i ? "on" : ""} href={b.href} target="_blank" rel="noreferrer" aria-label={`${b.role} ${b.name}`} style={{ "--brand": b.color } as React.CSSProperties}>
+            <BackerLogo b={b} />
+            <span className="backer-txt"><em>{b.role}</em><b>{b.name}</b></span>
+          </a>
+        ))}
+        <a className="backer-now" href={on.href} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden="true">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={on.name}
+              initial={{ rotateX: -90, opacity: 0 }}
+              animate={{ rotateX: 0, opacity: 1 }}
+              exit={{ rotateX: 90, opacity: 0 }}
+              transition={{ duration: 0.28, ease: EASE }}
+            >
+              <em>{on.role}</em><b>{on.name}</b>
+            </motion.span>
+          </AnimatePresence>
+        </a>
+      </div>
+    </div>
   );
 }
 
@@ -233,7 +242,7 @@ export default function Home({ onSubmit, busy, error, initial }: {
         <Backers />
         <motion.a className="star" href={REPO_URL} target="_blank" rel="noreferrer" whileHover={{ scale: 1.06, y: -2 }} whileTap={{ scale: 0.95 }}>
           <motion.span aria-hidden="true" animate={{ rotate: [0, 0, 72, 72], scale: [1, 1.35, 1.35, 1] }} transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 2.6, ease: "easeInOut" }}>★</motion.span>
-          Star on GitHub
+          Star<i> on GitHub</i>
         </motion.a>
       </motion.header>
 

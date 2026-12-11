@@ -6,7 +6,7 @@ import { animate, motion, useInView } from "motion/react";
 import Globe from "./Globe";
 import { CARDS, FAQ, FEATURED } from "@/lib/faq";
 import { nf } from "@/lib/format";
-import { BACKERS } from "@/lib/logos";
+import { BACKERS, BackerLogo } from "@/lib/logos";
 import { AUTHOR, AUTHOR_URL, REPO_URL } from "@/lib/site";
 
 interface PulseData { count: number; points: [number, number][]; countries: { code: string; name: string; n: number }[] }
@@ -151,7 +151,7 @@ export default function Sections({ onPick, busy }: { onPick: Pick; busy: boolean
                 <div key={half} aria-hidden={half === 1}>
                   {Array.from({ length: 4 }, () => BACKERS).flat().map((b, k) => (
                     <a key={k} href={b.href} target="_blank" rel="noreferrer" tabIndex={half || k >= BACKERS.length ? -1 : 0} style={{ "--brand": b.color } as React.CSSProperties}>
-                      <svg viewBox={b.box || "0 0 24 24"} aria-hidden="true"><path d={b.path} /></svg>
+                      <BackerLogo b={b} />
                       <span><em>{b.role}</em>{b.name}</span>
                     </a>
                   ))}

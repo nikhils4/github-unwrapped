@@ -445,11 +445,14 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   background: var(--paper);
   box-shadow: 0 0 0 4px rgba(245, 242, 234, .14), 0 10px 40px rgba(198, 255, 61, .25);
 }
+.star { white-space: nowrap; flex: none; }
+.star i { font-style: normal; }
 .star span { display: inline-block; font-size: 17px; color: #e0a400; }
 @media (max-width: 520px) {
   .top { padding: 14px; }
   .by { font-size: 13px; }
   .star { padding: 10px 15px; font-size: 14px; }
+  .star i { display: none; }
 }
 
 .star-btn {
@@ -596,26 +599,41 @@ button.by-line { width: 100%; padding: calc(1.5 * var(--u)) 0; opacity: .75; cur
 .toast.err { background: #ff8a73; }
 
 /* Who backs the project: top left of the hero, visible on load. A light chip so each logo keeps its own colour. */
-.backer { position: relative; display: inline-flex; padding: 2.5px; border-radius: 18px; text-decoration: none; overflow: hidden; isolation: isolate; box-shadow: 0 10px 40px rgba(0, 0, 0, .45); transition: scale .25s var(--ease); }
-.backer:hover { scale: 1.05; }
-/* The rim: a sweep of colour that keeps turning. */
+.backer { position: relative; display: inline-flex; padding: 2.5px; border-radius: 18px; overflow: hidden; isolation: isolate; box-shadow: 0 10px 40px rgba(0, 0, 0, .45); min-width: 0; }
 .backer::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: 260%; aspect-ratio: 1; translate: -50% -50%; background: conic-gradient(from 0deg, var(--lime), #7df9ff, #ff7ad9, #ffd84d, var(--brand, var(--lime)), var(--lime)); animation: spin 5s linear infinite; }
-.backer-face { display: block; perspective: 500px; background: var(--paper); border-radius: 15.5px; padding: 8px 16px 8px 12px; min-width: 164px; }
-.backer-in { display: flex; align-items: center; gap: 11px; white-space: nowrap; transform-origin: 50% 50%; }
-.backer svg { width: 28px; height: 28px; fill: var(--brand); flex: none; }
-.backer-in > span { display: block; line-height: 1.1; }
-.backer em { display: block; font-style: normal; font-family: var(--mono); font-size: 9px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(11, 11, 15, .55); margin-bottom: 2px; }
-.backer b { display: block; font-size: 17px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
-@media (max-width: 520px) { .backer-face { min-width: 138px; padding: 6px 12px 6px 9px; } .backer-in { gap: 8px; } .backer svg { width: 22px; height: 22px; } .backer em { font-size: 8px; } .backer b { font-size: 14px; } }
+.backer-face { display: flex; align-items: center; background: var(--paper); border-radius: 15.5px; padding: 6px 8px; }
+.backer-face > a { display: flex; align-items: center; gap: 9px; padding: 3px 12px; border-radius: 11px; text-decoration: none; white-space: nowrap; transition: background .25s var(--ease); }
+.backer-face > a + a:not(.backer-now) { border-left: 1px solid rgba(11, 11, 15, .1); border-radius: 0 11px 11px 0; }
+.backer-face > a:hover { background: rgba(11, 11, 15, .06); }
+.backer svg, .backer img { width: 26px; height: 26px; flex: none; object-fit: contain; transition: scale .3s var(--ease); }
+.backer svg { fill: var(--brand); }
+.backer a > span { display: block; line-height: 1.1; }
+.backer em { display: block; font-style: normal; font-family: var(--mono); font-size: 8.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(11, 11, 15, .55); margin-bottom: 2px; }
+.backer b { display: block; font-size: 15px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+.backer-face > a.on svg, .backer-face > a.on img { scale: 1.14; }
+.backer-face > .backer-now { display: none; perspective: 500px; }
+@media (max-width: 860px) {
+  .backer-face { padding: 5px 6px; }
+  .backer-face > a { padding: 5px 6px; border: 0 !important; border-radius: 10px !important; }
+  .backer-txt { display: none !important; }
+  .backer-face > a.on { background: rgba(11, 11, 15, .07); }
+  .backer svg, .backer img { width: 22px; height: 22px; }
+  .backer-face > .backer-now { display: block; min-width: 96px; padding-left: 8px; margin-left: 2px; border-left: 1px solid rgba(11, 11, 15, .1) !important; border-radius: 0 !important; }
+  .backer-face > .backer-now > span { display: block; transform-origin: 50% 50%; }
+  .backer em { font-size: 7.5px; }
+  .backer b { font-size: 13.5px; }
+}
 @media (prefers-reduced-motion: reduce) { .backer::before { animation: none; } }
 
 /* The same names again, drifting across the footer. */
+@media (max-width: 360px) { .backer-face > a { padding: 5px 4px; } .backer svg, .backer img { width: 20px; height: 20px; } .backer-face > .backer-now { min-width: 84px; padding-left: 6px; } .backer b { font-size: 12.5px; } .backer em { font-size: 7px; letter-spacing: .1em; } .star { padding: 9px 12px; } }
 .thanks { width: min(100%, 760px); overflow: hidden; margin: 6px 0 4px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
 .thanks-track { display: inline-flex; white-space: nowrap; will-change: transform; }
 .thanks-track > div { display: inline-flex; gap: 14px; padding-right: 14px; }
 .thanks a { display: inline-flex; align-items: center; gap: 10px; padding: 9px 16px 9px 12px; border-radius: 14px; background: var(--paper); text-decoration: none; text-align: left; transition: scale .2s var(--ease); }
 .thanks a:hover { scale: 1.05; }
-.thanks svg { width: 24px; height: 24px; fill: var(--brand); flex: none; }
+.thanks svg, .thanks img { width: 24px; height: 24px; flex: none; object-fit: contain; }
+.thanks svg { fill: var(--brand); }
 .thanks span { font-size: 15px; font-weight: 800; letter-spacing: -.01em; line-height: 1.1; color: var(--ink); }
 .thanks em { display: block; font-style: normal; font-family: var(--mono); font-size: 8.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(11, 11, 15, .55); margin-bottom: 2px; }
 @media (prefers-reduced-motion: reduce) { .thanks-track { transform: none !important; } }
