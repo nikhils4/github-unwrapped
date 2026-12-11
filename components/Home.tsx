@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, useMotionValue, useSpring, type Variants } from "motion/react";
+import { AnimatePresence, motion, useMotionValue, useSpring, type Variants } from "motion/react";
 import Field, { type FieldHandle } from "./Field";
 import Sections from "./Sections";
+import { BACKERS } from "@/lib/logos";
 import { REPO_URL } from "@/lib/site";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
@@ -35,6 +36,29 @@ function Letters({ text }: { text: string }) {
         </motion.span>
       ))}
     </>
+  );
+}
+
+/* Who backs the project. With more than one, the pill turns them over one at a time. */
+function Backers() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (BACKERS.length < 2) return;
+    const t = setInterval(() => setI((n) => (n + 1) % BACKERS.length), 3200);
+    return () => clearInterval(t);
+  }, []);
+  const b = BACKERS[i];
+  if (!b) return <span />;
+  return (
+    <a className="backer" href={b.href} target="_blank" rel="noreferrer">
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span key={b.name} initial={{ y: 18, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -18, opacity: 0 }} transition={{ duration: 0.35, ease: EASE }}>
+          <em>{b.role}</em>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={b.path} /></svg>
+          <b>{b.name}</b>
+        </motion.span>
+      </AnimatePresence>
+    </a>
   );
 }
 
@@ -198,6 +222,7 @@ export default function Home({ onSubmit, busy, error, initial }: {
         transition={{ delay: 0.8, duration: 0.7, ease: EASE }}
         onPointerDown={(e) => e.stopPropagation()}
       >
+        <Backers />
         <motion.a className="star" href={REPO_URL} target="_blank" rel="noreferrer" whileHover={{ scale: 1.06, y: -2 }} whileTap={{ scale: 0.95 }}>
           <motion.span aria-hidden="true" animate={{ rotate: [0, 0, 72, 72], scale: [1, 1.35, 1.35, 1] }} transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 2.6, ease: "easeInOut" }}>★</motion.span>
           Star on GitHub

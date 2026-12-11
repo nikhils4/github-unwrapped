@@ -6,7 +6,6 @@ import { animate, motion, useInView } from "motion/react";
 import Globe from "./Globe";
 import { CARDS, FAQ, FEATURED } from "@/lib/faq";
 import { nf } from "@/lib/format";
-import { STACK } from "@/lib/logos";
 import { AUTHOR, AUTHOR_URL, REPO_URL } from "@/lib/site";
 
 interface PulseData { count: number; points: [number, number][]; countries: { code: string; name: string; n: number }[] }
@@ -144,16 +143,6 @@ export default function Sections({ onPick, busy }: { onPick: Pick; busy: boolean
       <footer className="foot">
         <button type="button" className="again" onClick={() => scrollTo({ top: 0, behavior: "smooth" })}>Unwrap a profile ↑</button>
         <p><a href={REPO_URL} target="_blank" rel="noreferrer">★ Star on GitHub</a></p>
-        <ul className="stack" aria-label="What this runs on">
-          {STACK.map((t) => (
-            <li key={t.name}>
-              <a href={t.href} target="_blank" rel="noreferrer">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d={t.path} /></svg>
-                <span><em>{t.role}</em>{t.name}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
         <p className="quiet">Open source. Not affiliated with GitHub. By <a href={AUTHOR_URL} target="_blank" rel="noreferrer">{AUTHOR}</a>.</p>
       </footer>
     </div>

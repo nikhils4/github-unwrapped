@@ -433,7 +433,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 
 /* ---------- Star on GitHub and credits ---------- */
 
-.top { position: absolute; z-index: 3; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 18px 22px; }
+.top { position: absolute; z-index: 3; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; }
 .by { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: rgba(245, 242, 234, .8); text-decoration: none; padding: 6px 14px 6px 6px; border-radius: 999px; background: rgba(11, 11, 15, .5); border: 1px solid rgba(255, 255, 255, .14); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: border-color .2s, color .2s; }
 .by:hover { color: var(--paper); border-color: rgba(255, 255, 255, .4); }
 .by img { width: 28px; height: 28px; border-radius: 50%; display: block; background: #222; }
@@ -594,10 +594,14 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .toast { position: fixed; z-index: 5; left: 50%; bottom: 26px; translate: -50% 0; padding: 13px 22px; border-radius: 999px; background: var(--paper); color: var(--ink); font-family: var(--mono); font-size: 14px; font-weight: 600; box-shadow: 0 14px 50px rgba(0, 0, 0, .5); max-width: calc(100vw - 32px); }
 .toast.err { background: #ff8a73; }
 
-/* What the project runs on. Not sponsors. */
-.stack { list-style: none; padding: 0; margin: 18px 0 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-.stack a { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-radius: 16px; text-decoration: none; text-align: left; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1); transition: border-color .2s, background .2s; }
-.stack a:hover { border-color: rgba(255, 255, 255, .4); background: rgba(255, 255, 255, .09); }
-.stack svg { width: 30px; height: 30px; fill: var(--paper); flex: none; }
-.stack span { font-weight: 800; font-size: 17px; letter-spacing: -.01em; line-height: 1.1; }
-.stack em { display: block; font-style: normal; font-family: var(--mono); font-weight: 500; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; opacity: .55; margin-bottom: 3px; }
+/* Who backs the project: top left of the hero, visible on load. */
+.backer { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 10px; height: 46px; padding: 0 18px 0 14px; border-radius: 999px; text-decoration: none; color: var(--paper); background: rgba(11, 11, 15, .55); border: 1px solid rgba(255, 255, 255, .18); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: border-color .2s; }
+.backer:hover { border-color: rgba(255, 255, 255, .5); }
+.backer::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .22) 50%, transparent 65%); translate: -100% 0; animation: backer-sheen 4s ease-in-out 1.5s infinite; pointer-events: none; }
+@keyframes backer-sheen { 0% { translate: -100% 0; } 45%, 100% { translate: 100% 0; } }
+.backer > span { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; }
+.backer em { font-style: normal; font-family: var(--mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; opacity: .6; }
+.backer svg { width: 22px; height: 22px; fill: var(--lime); flex: none; }
+.backer b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+@media (max-width: 520px) { .backer { height: 40px; padding: 0 14px 0 11px; gap: 7px; } .backer em { font-size: 9px; } .backer b { font-size: 14px; } .backer svg { width: 18px; height: 18px; } }
+@media (prefers-reduced-motion: reduce) { .backer::after { animation: none; } }

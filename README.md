@@ -84,9 +84,7 @@ netlify deploy --build --prod
 | `lib/github.ts` | Browser loading and fallback |
 | `lib/shareImage.ts` | The saved image |
 
-## Runs on
-
-[Netlify](https://www.netlify.com) for hosting · [Next.js](https://nextjs.org) · [React](https://react.dev) · [Motion](https://motion.dev) · [GitHub's public API](https://docs.github.com/en/graphql)
+## Powered by
 
 This site is powered by [Netlify](https://www.netlify.com).
 
