@@ -94,6 +94,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 
 @media (max-width: 520px) {
   .home form { flex-direction: column; }
+  .field-box { flex: none; }
   #goBtn { width: 100%; }
 }
 
