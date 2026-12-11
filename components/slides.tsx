@@ -169,6 +169,10 @@ function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
 }
 
 /** The year as 52 bars, one per week. Falls back to the repo wall when there is no calendar. */
+/** "Here before X%": cut, never rounded up, so nobody is told 100%. Very early accounts get a second decimal. */
+const before = (pct: number) =>
+  pct >= 99.9 ? (Math.min(9999, Math.floor(pct * 100)) / 100).toFixed(2) : pct >= 99 ? (Math.floor(pct * 10) / 10).toFixed(1) : String(Math.floor(pct));
+
 export function weekBars(s: Stats): number[] {
   if (s.year) {
     const weeks: number[] = [];
@@ -257,7 +261,7 @@ export function buildSlides(s: Stats, onClose: () => void): SlideDef[] {
       {s.earlierThan != null && s.latestId != null && (
         <p className="p" data-a="">
           {s.earlierThan >= 50
-            ? <>You got here before <b>{s.earlierThan >= 99 ? s.earlierThan.toFixed(1) : Math.floor(s.earlierThan)}%</b> of everyone on GitHub today.</>
+            ? <>You got here before <b>{before(s.earlierThan)}%</b> of everyone on GitHub today.</>
             : <>{compact(s.latestId - s.id)} more people have joined since you did.</>}
         </p>
       )}
