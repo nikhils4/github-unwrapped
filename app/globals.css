@@ -446,7 +446,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   box-shadow: 0 0 0 4px rgba(245, 242, 234, .14), 0 10px 40px rgba(198, 255, 61, .25);
 }
 .star { white-space: nowrap; flex: none; }
-.star i { font-style: normal; }
+.star i { font-style: normal; margin-left: -4px; }
 .star span { display: inline-block; font-size: 17px; color: #e0a400; }
 @media (max-width: 520px) {
   .top { padding: 14px; }

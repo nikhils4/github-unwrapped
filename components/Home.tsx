@@ -257,7 +257,7 @@ export default function Home({ onSubmit, busy, error, initial }: {
         <Backers />
         <motion.a className="star" href={REPO_URL} target="_blank" rel="noreferrer" whileHover={{ scale: 1.06, y: -2 }} whileTap={{ scale: 0.95 }}>
           <motion.span aria-hidden="true" animate={{ rotate: [0, 0, 72, 72], scale: [1, 1.35, 1.35, 1] }} transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 2.6, ease: "easeInOut" }}>★</motion.span>
-          Star<i> on GitHub</i>
+          Star<i>on GitHub</i>
         </motion.a>
       </motion.header>
 
