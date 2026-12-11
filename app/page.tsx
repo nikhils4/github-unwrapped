@@ -25,7 +25,10 @@ const structured = [
 export default function Page() {
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured) }} />
+      {/* One tag per item. Safari and some extensions read these and expect a single object, not a list. */}
+      {structured.map((item) => (
+        <script key={item["@type"]} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(item) }} />
+      ))}
       <Unwrapped />
     </>
   );
