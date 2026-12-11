@@ -61,7 +61,7 @@ function Backers() {
             exit={{ rotateX: 90, opacity: 0 }}
             transition={{ duration: 0.32, ease: EASE }}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={b.path} /></svg>
+            <svg viewBox={b.box || "0 0 24 24"} aria-hidden="true"><path d={b.path} /></svg>
             <span><em>{b.role}</em><b>{b.name}</b></span>
           </motion.span>
         </AnimatePresence>

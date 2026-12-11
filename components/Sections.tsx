@@ -151,7 +151,7 @@ export default function Sections({ onPick, busy }: { onPick: Pick; busy: boolean
                 <div key={half} aria-hidden={half === 1}>
                   {Array.from({ length: 4 }, () => BACKERS).flat().map((b, k) => (
                     <a key={k} href={b.href} target="_blank" rel="noreferrer" tabIndex={half || k >= BACKERS.length ? -1 : 0} style={{ "--brand": b.color } as React.CSSProperties}>
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={b.path} /></svg>
+                      <svg viewBox={b.box || "0 0 24 24"} aria-hidden="true"><path d={b.path} /></svg>
                       <span><em>{b.role}</em>{b.name}</span>
                     </a>
                   ))}
