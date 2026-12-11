@@ -104,6 +104,40 @@ export async function exists(token: string, login: string): Promise<boolean> {
   return r.ok;
 }
 
+/**
+ * The contribution calendar exactly as the public profile shows it, read from GitHub's own calendar page.
+ * This is the one that includes private contributions when the person has turned them on.
+ * The API calendar can come back lower for the same person. Null if the page cannot be read.
+ */
+async function publicCalendar(login: string): Promise<[string, number, number][] | null> {
+  try {
+    const r = await fetch(`https://github.com/users/${login}/contributions`, {
+      headers: { "User-Agent": "github-unwrapped", Accept: "text/html" },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!r.ok) return null;
+    const html = await r.text();
+    const cells = new Map<string, { date: string; level: number }>();
+    for (const [tag] of html.matchAll(/<td[^>]*data-date="[^"]+"[^>]*>/g)) {
+      const date = tag.match(/data-date="(\d{4}-\d{2}-\d{2})"/)?.[1];
+      const id = tag.match(/\sid="([^"]+)"/)?.[1];
+      if (date && id) cells.set(id, { date, level: Number(tag.match(/data-level="(\d)"/)?.[1] || 0) });
+    }
+    const days: [string, number, number][] = [];
+    for (const [, id, text] of html.matchAll(/<tool-tip[^>]*\sfor="([^"]+)"[^>]*>([^<]*)<\/tool-tip>/g)) {
+      const cell = cells.get(id);
+      if (!cell) continue;
+      const n = text.match(/^\s*([\d,]+) contribution/);
+      days.push([cell.date, n ? Number(n[1].replace(/,/g, "")) : 0, cell.level]);
+    }
+    // A year of days, each matched to its count, or it is not trusted.
+    if (days.length < 360 || days.length !== cells.size) return null;
+    return days.sort((x, y) => (x[0] < y[0] ? -1 : 1));
+  } catch {
+    return null;
+  }
+}
+
 async function loadProfile(token: string, login: string): Promise<Raw> {
   const first = await graphql(token, { login, after: null, first: true });
   if (!first) {
@@ -112,9 +146,10 @@ async function loadProfile(token: string, login: string): Promise<Raw> {
     throw r.status === 404 ? new NotFound() : new NotAUser();
   }
 
-  const [recent, latestId, more] = await Promise.all([
+  const [recent, latestId, shown, more] = await Promise.all([
     events(token, first.login),
     latestUserId(token),
+    publicCalendar(first.login),
     (async () => {
       const nodes = [];
       let page = first.repositories.pageInfo;
@@ -128,10 +163,12 @@ async function loadProfile(token: string, login: string): Promise<Raw> {
     })(),
   ]);
 
-  const days: [string, number, number][] = first.contributionsCollection.contributionCalendar.weeks.flatMap(
+  const fromApi: [string, number, number][] = first.contributionsCollection.contributionCalendar.weeks.flatMap(
     (w: { contributionDays: { date: string; contributionCount: number; contributionLevel: string }[] }) =>
       w.contributionDays.map((d) => [d.date, d.contributionCount, LEVEL[d.contributionLevel] ?? 0] as [string, number, number]),
   );
+  // Prefer what the profile page shows. Fall back to the API calendar when that page cannot be read.
+  const days = shown ?? fromApi;
 
   return {
     user: {
