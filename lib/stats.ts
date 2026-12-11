@@ -1,0 +1,222 @@
+import type { Raw, Repo } from "./github";
+import { DAY, WEEKDAYS, compact, hourLabel, localDay, nf, parseDay, plural } from "./format";
+
+export interface Stats {
+  login: string;
+  name: string;
+  avatar: string;
+  id: number;
+  partial: boolean;
+  joined: string;
+  daysOn: number;
+  yearsOn: number;
+  latestId: number | null;
+  /** Percent of all accounts created after this one. */
+  earlierThan: number | null;
+  repoCount: number;
+  ownCount: number;
+  forkedCount: number;
+  stars: number;
+  forksOfYours: number;
+  sizeMB: number;
+  langCount: number;
+  langs: { name: string; n: number; pct: number }[];
+  topRepo: Repo | null;
+  topRepos: Repo[];
+  oldest: Repo | null;
+  /** One entry per own repo, oldest first: 0 (long dead) to 4 (touched in the last 90 days). */
+  wall: number[];
+  dead: number;
+  deadPct: number;
+  silences: { name: string; days: number }[];
+  oneDay: number;
+  longestName: string | null;
+  favWord: { word: string; n: number } | null;
+  burst: { day: string; n: number } | null;
+  bestYear: { year: number; n: number } | null;
+  startDay: { day: string; pct: number } | null;
+  noDesc: number;
+  clock: { hours: number[]; peak: number; n: number; latePct: number; weekendPct: number; label: string; fromRepos: boolean } | null;
+  eventCount: number;
+  hotRepo: { name: string; n: number } | null;
+  year: {
+    days: [string, number, number][];
+    total: number;
+    longest: number;
+    off: number;
+    best: { date: string; n: number };
+    weekday: string;
+    weekendPct: number;
+  } | null;
+  type: { title: string; line: string };
+}
+
+function tally<T, K>(list: T[], fn: (x: T) => K | null | undefined) {
+  const m = new Map<K, number>();
+  for (const x of list) {
+    const k = fn(x);
+    if (k != null) m.set(k, (m.get(k) || 0) + 1);
+  }
+  return m;
+}
+function topOf<K>(map: Map<K, number>): [K, number] | null {
+  let best: [K, number] | null = null;
+  for (const e of map) if (!best || e[1] > best[1]) best = e;
+  return best;
+}
+
+export function compute(d: Raw): Stats {
+  const now = Date.now();
+  const usr = d.user;
+  const age = (t: string) => (now - new Date(t).getTime()) / DAY;
+
+  const daysOn = Math.floor(age(usr.created));
+  const latestId = d.latestId && d.latestId > usr.id ? d.latestId : null;
+
+  const own = d.repos.filter((r) => !r.fork);
+  const stars = own.reduce((a, r) => a + r.stars, 0);
+
+  const langs = [...tally(own, (r) => r.lang)].sort((a, b) => b[1] - a[1]);
+  const langTotal = langs.reduce((a, l) => a + l[1], 0);
+
+  const starred = own.filter((r) => r.stars > 0).sort((a, b) => b.stars - a.stars);
+  const byBirth = [...own].sort((a, b) => +new Date(a.created) - +new Date(b.created));
+  const dead = own.filter((r) => age(r.pushed) > 730).sort((a, b) => +new Date(a.pushed) - +new Date(b.pushed));
+
+  // Words people reuse in repo names.
+  const stop = new Set(["the", "and", "for", "com", "www", "github", "git", "with", usr.login.toLowerCase()]);
+  const words = new Map<string, number>();
+  for (const r of own) {
+    const parts = new Set(
+      r.name.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !stop.has(w) && !/^\d+$/.test(w)),
+    );
+    for (const w of parts) words.set(w, (words.get(w) || 0) + 1);
+  }
+  const w = topOf(words);
+  const burst = topOf(tally(own, (r) => localDay(r.created)));
+  const yr = topOf(tally(own, (r) => new Date(r.created).getFullYear()));
+  const wd = topOf(tally(own, (r) => new Date(r.created).getDay()));
+
+  // When they work. Recent public activity if there is enough, else repo timestamps.
+  let stamps = d.events.map((e) => e.at);
+  const fromRepos = stamps.length < 8;
+  if (fromRepos) stamps = own.flatMap((r) => [r.created, r.pushed]);
+  let clock: Stats["clock"] = null;
+  if (stamps.length >= 6) {
+    const hours = Array<number>(24).fill(0);
+    let weekend = 0;
+    for (const t of stamps) {
+      const dt = new Date(t);
+      hours[dt.getHours()]++;
+      if (dt.getDay() === 0 || dt.getDay() === 6) weekend++;
+    }
+    const peak = hours.indexOf(Math.max(...hours));
+    const late = hours.reduce((a, n, h) => a + (h >= 22 || h < 5 ? n : 0), 0);
+    clock = {
+      hours, peak, n: stamps.length, fromRepos,
+      latePct: (late / stamps.length) * 100,
+      weekendPct: (weekend / stamps.length) * 100,
+      label: peak >= 21 || peak < 5 ? "Night owl" : peak < 9 ? "Early bird" : peak < 12 ? "Morning machine" : peak < 17 ? "Daylight coder" : "Evening shipper",
+    };
+  }
+  const hot = topOf(tally(d.events, (e) => e.repo));
+
+  // The contribution year.
+  let year: Stats["year"] = null;
+  if (d.days?.length) {
+    const days = d.days.filter((x) => +parseDay(x[0]) <= now);
+    let total = 0, best = days[0], run = 0, longest = 0, off = 0, weekend = 0;
+    const byWd = Array<number>(7).fill(0);
+    for (const x of days) {
+      const [date, count] = x;
+      total += count;
+      if (count > best[1]) best = x;
+      if (count > 0) { run++; longest = Math.max(longest, run); } else { run = 0; off++; }
+      const g = parseDay(date).getDay();
+      byWd[g] += count;
+      if (g === 0 || g === 6) weekend += count;
+    }
+    if (total > 0) {
+      year = {
+        days, total, longest, off,
+        best: { date: best[0], n: best[1] },
+        weekday: WEEKDAYS[byWd.indexOf(Math.max(...byWd))],
+        weekendPct: (weekend / total) * 100,
+      };
+    }
+  }
+
+  const s: Omit<Stats, "type"> = {
+    login: usr.login,
+    name: usr.name || usr.login,
+    avatar: usr.avatar,
+    id: usr.id,
+    partial: d.partial,
+    joined: usr.created,
+    daysOn,
+    yearsOn: daysOn / 365.25,
+    latestId,
+    earlierThan: latestId ? (1 - usr.id / latestId) * 100 : null,
+    repoCount: d.repos.length,
+    ownCount: own.length,
+    forkedCount: d.repos.length - own.length,
+    stars,
+    forksOfYours: own.reduce((a, r) => a + r.forks, 0),
+    sizeMB: own.reduce((a, r) => a + r.size, 0) / 1024,
+    langCount: langs.length,
+    langs: langs.slice(0, 5).map(([name, n]) => ({ name: name as string, n, pct: (n / langTotal) * 100 })),
+    topRepo: starred[0] || null,
+    topRepos: starred.slice(0, 5),
+    oldest: byBirth[0] || null,
+    wall: byBirth.map((r) => { const a = age(r.pushed); return a < 90 ? 4 : a < 365 ? 3 : a < 730 ? 2 : a < 1460 ? 1 : 0; }),
+    dead: dead.length,
+    deadPct: own.length ? (dead.length / own.length) * 100 : 0,
+    silences: dead.slice(0, 5).map((r) => ({ name: r.name, days: Math.floor(age(r.pushed)) })),
+    oneDay: own.filter((r) => +new Date(r.pushed) - +new Date(r.created) < DAY && age(r.created) > 60).length,
+    longestName: own.reduce<string | null>((a, r) => (r.name.length > (a?.length || 0) ? r.name : a), null),
+    favWord: w && w[1] >= (own.length >= 20 ? 3 : 2) ? { word: w[0], n: w[1] } : null,
+    burst: burst && burst[1] >= 2 ? { day: burst[0], n: burst[1] } : null,
+    bestYear: yr && yr[1] >= 3 ? { year: yr[0], n: yr[1] } : null,
+    startDay: wd && own.length >= 8 && wd[1] / own.length >= 0.22 ? { day: WEEKDAYS[wd[0]], pct: (wd[1] / own.length) * 100 } : null,
+    noDesc: own.filter((r) => !r.desc).length,
+    clock,
+    eventCount: d.events.length,
+    hotRepo: hot ? { name: hot[0].split("/").pop() as string, n: hot[1] } : null,
+    year,
+  };
+  return { ...s, type: archetype(s) };
+}
+
+/** Pick the one label that fits this person best. Each candidate scores itself; highest wins. */
+function archetype(s: Omit<Stats, "type">) {
+  const live = s.clock && !s.clock.fromRepos ? s.clock : null;
+  const c: [string, string, number][] = [
+    ["The Quiet Builder", "No noise. Just work that keeps showing up.", 0.3],
+    ["The Night Owl", "Your best ideas arrive after everyone logs off.", live?.label === "Night owl" ? 0.55 + live.latePct / 200 : 0],
+    ["The Early Bird", "Shipping before the world has had coffee.", live?.label === "Early bird" ? 0.7 : 0],
+    ["The Polyglot", `${s.langCount} languages and counting. Syntax is just a detail.`, s.langCount >= 6 ? 0.4 + s.langCount / 20 : 0],
+    ["The Specialist", `${s.langs[0]?.name} is home. You know every corner of it.`, s.ownCount >= 6 && s.langs[0]?.pct >= 70 ? 0.45 + s.langs[0].pct / 250 : 0],
+    ["The Marathoner", `${s.year?.longest} days in a row. You do not miss.`, s.year && s.year.longest >= 21 ? 0.5 + s.year.longest / 120 : 0],
+    ["The Star Maker", `${compact(s.stars)} stars. People keep what you make.`, s.stars >= 300 ? 0.6 + Math.log10(s.stars) / 10 : 0],
+    ["The Idea Machine", "You start more things than most people finish thinking about.", s.ownCount >= 12 && s.oneDay / s.ownCount >= 0.3 ? 0.45 + s.oneDay / s.ownCount / 2 : 0],
+    ["The Archaeologist", "Your profile is a museum of earlier versions of you.", s.ownCount >= 8 && s.deadPct >= 55 ? 0.4 + s.deadPct / 250 : 0],
+    ["The Weekend Warrior", "The real work starts when the work week ends.", s.year && s.year.weekendPct >= 38 ? 0.5 + s.year.weekendPct / 200 : 0],
+    ["The Machine", `${nf(s.year?.total || 0)} contributions in a year. That is not a hobby.`, s.year && s.year.total >= 2500 ? 0.75 + s.year.total / 20000 : 0],
+    ["The Newcomer", "Day one energy. The story is just starting.", s.daysOn < 200 ? 0.9 : 0],
+  ];
+  const [title, line] = c.sort((a, b) => b[2] - a[2])[0];
+  return { title, line };
+}
+
+/** The six numbers on the last card and on the saved image. */
+export function summaryTiles(s: Stats): [string, string][] {
+  const t: [string, string][] = [
+    [s.yearsOn >= 1 ? s.yearsOn.toFixed(1) + " yrs" : nf(s.daysOn) + " days", "On GitHub"],
+    [nf(s.ownCount), plural(s.ownCount, "Repo") + " built"],
+    [compact(s.stars), "Stars"],
+  ];
+  if (s.langs[0]) t.push([s.langs[0].name, "Home language"]);
+  if (s.year) t.push([compact(s.year.total), "Contributions"], [s.year.longest + " days", "Best streak"]);
+  else if (s.clock) t.push([hourLabel(s.clock.peak), "Peak hour"]);
+  return t.slice(0, 6);
+}

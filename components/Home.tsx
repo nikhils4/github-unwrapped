@@ -1,0 +1,253 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { motion, useMotionValue, useSpring, type Variants } from "motion/react";
+import Field, { type FieldHandle } from "./Field";
+
+const EASE = [0.2, 0.8, 0.2, 1] as const;
+
+const page: Variants = { hidden: {}, show: { transition: { staggerChildren: 0.09, delayChildren: 0.15 } } };
+const rise: Variants = {
+  hidden: { opacity: 0, y: 28, filter: "blur(10px)" },
+  show: { opacity: 1, y: 0, filter: "blur(0px)", transition: { type: "spring", bounce: 0.3, duration: 1 } },
+};
+const title: Variants = { hidden: {}, show: { transition: { staggerChildren: 0.04 } } };
+const letter: Variants = {
+  hidden: { opacity: 0, y: 90, rotate: 14, filter: "blur(12px)" },
+  show: { opacity: 1, y: 0, rotate: 0, filter: "blur(0px)", transition: { type: "spring", bounce: 0.42, duration: 1.1 } },
+};
+
+const SAMPLES = ["torvalds", "sindresorhus", "gaearon"];
+const LOADING = ["Finding the profile", "Counting stars", "Reading the clock on every push", "Digging through old repos", "Almost there"];
+const TICKER = [
+  ["User", "#1,024,025"], ["", "271 floppy disks"], ["Peak hour", "1 AM"], ["", "104 day streak"], ["", "49 quiet repos"],
+  ["Speaks", "8 languages"], ["", "17 one day wonders"], ["Favourite word", "“backend”"], ["Here before", "99.7% of GitHub"],
+];
+
+function Letters({ text }: { text: string }) {
+  return (
+    <>
+      {[...text].map((ch, i) => (
+        <motion.span key={i} className="ch" variants={letter} whileHover={{ y: -16, rotate: i % 2 ? 7 : -7, transition: { type: "spring", stiffness: 500, damping: 12 } }}>
+          {ch}
+        </motion.span>
+      ))}
+    </>
+  );
+}
+
+/* A stack of sample story cards that keeps dealing itself. */
+const DEPTH = [
+  { x: 0, y: 0, rotate: -4, scale: 1, opacity: 1 },
+  { x: 36, y: 16, rotate: 6, scale: 0.93, opacity: 1 },
+  { x: -32, y: 30, rotate: -10, scale: 0.86, opacity: 1 },
+  { x: 14, y: 42, rotate: 3, scale: 0.8, opacity: 0.9 },
+  { x: 0, y: 48, rotate: 0, scale: 0.76, opacity: 0 },
+];
+const CARDS = [
+  { theme: "blue", k: "The beginning", big: "#1,024,025", size: 44, p: "Here before 99.7% of GitHub." },
+  { theme: "tomato", k: "The output", big: "271", size: 120, p: "floppy disks of code." },
+  { theme: "night", k: "The clock", big: "Night owl", size: 60, p: "Peak hour: 1 AM." },
+  { theme: "forest", k: "The last 12 months", big: "104", size: 120, p: "days in a row." },
+  { theme: "sun", k: "You are", big: "The Marathoner", size: 46, p: "You do not miss." },
+];
+
+function Deck() {
+  const [order, setOrder] = useState(CARDS.map((_, i) => i));
+  const [flying, setFlying] = useState<number | null>(null);
+
+  const top = useRef(order[0]);
+  top.current = order[0];
+
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let land = 0;
+    // Throw the top card off to the side, then tuck it in at the back.
+    const deal = setInterval(() => {
+      setFlying(top.current);
+      land = window.setTimeout(() => {
+        setOrder((o) => [...o.slice(1), o[0]]);
+        setFlying(null);
+      }, 420);
+    }, 2600);
+    return () => { clearInterval(deal); clearTimeout(land); };
+  }, []);
+
+  return (
+    <motion.div className="deck" aria-hidden="true" variants={rise}>
+      {CARDS.map((c, i) => {
+        const depth = order.indexOf(i);
+        return (
+          <motion.div
+            key={c.theme}
+            className="dcard"
+            data-theme={c.theme}
+            style={{ zIndex: 10 - depth }}
+            initial={{ opacity: 0, y: 120, rotate: 0, scale: 0.7 }}
+            animate={flying === i ? { x: 400, y: -30, rotate: 22, opacity: 0, scale: 1 } : DEPTH[depth]}
+            transition={flying === i ? { duration: 0.42, ease: "easeIn" } : { type: "spring", bounce: 0.3, duration: 0.95, delay: depth === 4 ? 0 : 0.03 * depth }}
+          >
+            <p className="dk">{c.k}</p>
+            <p className="db" style={{ fontSize: c.size }}>{c.big}</p>
+            <p className="dp">{c.p}</p>
+          </motion.div>
+        );
+      })}
+    </motion.div>
+  );
+}
+
+export default function Home({ onSubmit, busy, error, initial }: {
+  onSubmit: (login: string, origin: { x: number; y: number }) => void;
+  busy: boolean;
+  error: string;
+  initial: string;
+}) {
+  const [value, setValue] = useState(initial);
+  const [hint, setHint] = useState("username");
+  const [step, setStep] = useState(0);
+  const root = useRef<HTMLElement>(null);
+  const field = useRef<FieldHandle>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  // The button leans toward the pointer.
+  const mx = useMotionValue(0), my = useMotionValue(0);
+  const bx = useSpring(mx, { stiffness: 260, damping: 16 }), by = useSpring(my, { stiffness: 260, damping: 16 });
+
+  const centre = () => {
+    const r = button.current!.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  };
+  const send = (login: string) => {
+    const at = centre();
+    field.current?.ripple(at.x, at.y, 1.4);
+    onSubmit(login, at);
+  };
+
+  // The placeholder types out names to try.
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const names = [...SAMPLES, "your-username"];
+    let n = 0, c = 0, dir = 1, timer = 0;
+    const tick = () => {
+      c += dir;
+      setHint(names[n].slice(0, c) || "​");
+      let wait = dir > 0 ? 95 : 45;
+      if (c === names[n].length) { dir = -1; wait = 1500; }
+      else if (c === 0) { dir = 1; n = (n + 1) % names.length; wait = 350; }
+      timer = window.setTimeout(tick, wait);
+    };
+    timer = window.setTimeout(tick, 1800);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // While loading: step through messages and pulse the background from the button.
+  useEffect(() => {
+    if (!busy) return setStep(0);
+    const t = setInterval(() => {
+      setStep((s) => Math.min(s + 1, LOADING.length - 1));
+      const at = centre();
+      field.current?.ripple(at.x, at.y, 1);
+    }, 1100);
+    return () => clearInterval(t);
+  }, [busy]);
+
+  useEffect(() => { input.current?.focus(); }, []);
+
+  return (
+    <motion.main
+      ref={root}
+      className="home"
+      initial="hidden"
+      animate="show"
+      exit={{ opacity: 0, scale: 1.06, filter: "blur(14px)", transition: { duration: 0.6, ease: EASE } }}
+      variants={page}
+      onPointerMove={(e) => {
+        field.current?.point(e.clientX, e.clientY);
+        if (e.pointerType !== "mouse") return;
+        root.current!.style.setProperty("--mx", ((e.clientX / innerWidth) * 2 - 1).toFixed(3));
+        root.current!.style.setProperty("--my", ((e.clientY / innerHeight) * 2 - 1).toFixed(3));
+        const c = centre(), dx = e.clientX - c.x, dy = e.clientY - c.y;
+        const pull = Math.hypot(dx, dy) < 160;
+        mx.set(pull ? dx * 0.28 : 0);
+        my.set(pull ? dy * 0.28 : 0);
+      }}
+      onPointerLeave={() => { field.current?.point(-9999, -9999); mx.set(0); my.set(0); }}
+      onPointerDown={(e) => field.current?.ripple(e.clientX, e.clientY, 0.9)}
+    >
+      <div className="home-blobs" aria-hidden="true"><i /><i /><i /></div>
+      <Field ref={field} className="field" />
+
+      <div className="home-grid">
+        <div className="home-inner">
+          <motion.h1 variants={title} aria-label="GitHub, unwrapped.">
+            <Letters text="GitHub," />
+            <br />
+            <em><Letters text="unwrapped." /></em>
+          </motion.h1>
+          <motion.p className="lede" variants={rise}>Type a username. Get the story of their code.</motion.p>
+
+          <motion.form
+            variants={rise}
+            noValidate
+            onSubmit={(e) => { e.preventDefault(); if (!busy) send(value); }}
+          >
+            <label className="field-box">
+              <span aria-hidden="true">@</span>
+              <input
+                ref={input}
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                aria-label="GitHub username"
+                placeholder={hint}
+                maxLength={39}
+                autoComplete="off"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+            </label>
+            <motion.button ref={button} id="goBtn" type="submit" disabled={busy} style={{ x: bx, y: by }} whileHover={{ scale: 1.06 }} whileTap={{ scale: 0.94 }}>
+              Unwrap
+            </motion.button>
+          </motion.form>
+
+          <motion.div className="msg-row" variants={rise}>
+            <motion.p
+              key={busy ? "b" + step : "e" + error}
+              id="msg"
+              className={`msg ${busy ? "busy" : error ? "err" : ""}`}
+              role="status"
+              aria-live="polite"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, ease: EASE }}
+            >
+              {busy ? LOADING[step] : error}
+            </motion.p>
+          </motion.div>
+
+          <motion.p className="tries" variants={rise}>
+            Or try
+            {SAMPLES.map((name) => (
+              <motion.button key={name} type="button" disabled={busy} whileHover={{ y: -3, scale: 1.05 }} whileTap={{ scale: 0.94 }} onClick={() => { setValue(name); send(name); }}>
+                {name}
+              </motion.button>
+            ))}
+          </motion.p>
+        </div>
+
+        <Deck />
+      </div>
+
+      <motion.div className="ticker" aria-hidden="true" initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 1, duration: 0.8, ease: EASE }}>
+        <motion.div className="ticker-track" animate={{ x: ["0%", "-50%"] }} transition={{ duration: 46, ease: "linear", repeat: Infinity }}>
+          {[...TICKER, ...TICKER].map(([label, val], i) => (
+            <span key={i}>{label} <b>{val}</b> ✦</span>
+          ))}
+        </motion.div>
+      </motion.div>
+    </motion.main>
+  );
+}
