@@ -4,7 +4,7 @@ export const FAQ: [string, string][] = [
   ["How do I get my GitHub Wrapped?", "Type your GitHub username at the top of this page and press Unwrap. Your story opens in a few seconds. At the end you get a card to save or share."],
   ["Is it free? Do I need to log in?", "It is free and there is no login. It only reads what is already public on your GitHub profile."],
   ["Are private contributions counted?", "Only if you have turned on private contributions on your GitHub profile. Otherwise the story uses public activity only."],
-  ["How do I share my GitHub Wrapped?", "The last card has buttons to save it as an image, copy your link, or post it to X and LinkedIn. Your link looks like github-unwrapped.netlify.app/u/yourname and shows a preview card wherever you paste it."],
+  ["How do I share my GitHub Wrapped?", "The last card has buttons to save it as an image, copy your link, or post it to X and LinkedIn. Your link looks like gh-unwrapped.com/u/yourname and shows a preview card wherever you paste it."],
   ["Is this made by GitHub?", "No. GitHub Unwrapped is an independent open source project and is not affiliated with GitHub."],
 ];
 

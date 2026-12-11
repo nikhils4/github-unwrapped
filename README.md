@@ -4,9 +4,9 @@
 
 Ten animated cards about a public GitHub profile, in the style of a year-end recap. No login, public data only.
 
-### [Try it live → github-unwrapped.netlify.app](https://github-unwrapped.netlify.app)
+### [Try it live → gh-unwrapped.com](https://gh-unwrapped.com)
 
-Jump straight to a profile with `?u=`, for example [`?u=torvalds`](https://github-unwrapped.netlify.app/?u=torvalds).
+Jump straight to a profile with `?u=`, for example [`?u=torvalds`](https://gh-unwrapped.com/?u=torvalds).
 
 ![Landing page](docs/landing.jpg)
 
@@ -89,10 +89,10 @@ netlify deploy --build --prod
 Put your coder name on your GitHub profile. Swap in your username:
 
 ```md
-[![My GitHub Unwrapped](https://github-unwrapped.netlify.app/u/YOUR_USERNAME/badge)](https://github-unwrapped.netlify.app/u/YOUR_USERNAME)
+[![My GitHub Unwrapped](https://gh-unwrapped.com/u/YOUR_USERNAME/badge)](https://gh-unwrapped.com/u/YOUR_USERNAME)
 ```
 
-[![My GitHub Unwrapped](https://github-unwrapped.netlify.app/u/nikhils4/badge)](https://github-unwrapped.netlify.app/u/nikhils4)
+[![My GitHub Unwrapped](https://gh-unwrapped.com/u/nikhils4/badge)](https://gh-unwrapped.com/u/nikhils4)
 
 The last card of every story has a button that copies this line for you.
 
