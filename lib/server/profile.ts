@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import type { Raw } from "@/lib/github";
 
 /*
@@ -104,10 +105,19 @@ export async function exists(token: string, login: string): Promise<boolean> {
   return r.ok;
 }
 
+let warnedAt = 0;
+/** Tell Sentry the profile calendar could not be read, at most once every ten minutes per server. */
+function warnCalendar(why: string) {
+  if (Date.now() - warnedAt < 6e5) return;
+  warnedAt = Date.now();
+  Sentry.captureMessage(`Public contribution calendar unreadable: ${why}`, { level: "warning", fingerprint: ["public-calendar", why] });
+}
+
 /**
  * The contribution calendar exactly as the public profile shows it, read from GitHub's own calendar page.
  * This is the one that includes private contributions when the person has turned them on.
- * The API calendar can come back lower for the same person. Null if the page cannot be read.
+ * The API calendar can come back lower for the same person. Null if the page cannot be read,
+ * and Sentry is told, because a change to that page would otherwise lower numbers without anyone noticing.
  */
 async function publicCalendar(login: string): Promise<[string, number, number][] | null> {
   try {
@@ -115,7 +125,7 @@ async function publicCalendar(login: string): Promise<[string, number, number][]
       headers: { "User-Agent": "github-unwrapped", Accept: "text/html" },
       signal: AbortSignal.timeout(4000),
     });
-    if (!r.ok) return null;
+    if (!r.ok) { warnCalendar(`HTTP ${r.status}`); return null; }
     const html = await r.text();
     const cells = new Map<string, { date: string; level: number }>();
     for (const [tag] of html.matchAll(/<td[^>]*data-date="[^"]+"[^>]*>/g)) {
@@ -131,9 +141,10 @@ async function publicCalendar(login: string): Promise<[string, number, number][]
       days.push([cell.date, n ? Number(n[1].replace(/,/g, "")) : 0, cell.level]);
     }
     // A year of days, each matched to its count, or it is not trusted.
-    if (days.length < 360 || days.length !== cells.size) return null;
+    if (days.length < 360 || days.length !== cells.size) { warnCalendar("page layout changed"); return null; }
     return days.sort((x, y) => (x[0] < y[0] ? -1 : 1));
-  } catch {
+  } catch (e) {
+    warnCalendar(e instanceof Error && e.name === "TimeoutError" ? "timed out" : "request failed");
     return null;
   }
 }
