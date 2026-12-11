@@ -44,7 +44,6 @@ async function graphql(token: string, variables: Record<string, unknown>) {
     method: "POST",
     headers: { ...headers(token), "Content-Type": "application/json" },
     body: JSON.stringify({ query: QUERY, variables }),
-    cache: "no-store",
   });
   if (!r.ok) throw new Error(`graphql ${r.status}`);
   const body = await r.json();
@@ -54,7 +53,7 @@ async function graphql(token: string, variables: Record<string, unknown>) {
 }
 
 async function rest(token: string, path: string) {
-  const r = await fetch("https://api.github.com" + path, { headers: headers(token), cache: "no-store" });
+  const r = await fetch("https://api.github.com" + path, { headers: headers(token) });
   if (!r.ok) throw new Error(`rest ${r.status} ${path}`);
   return r.json();
 }
@@ -84,11 +83,32 @@ async function events(token: string, login: string) {
   return all.map((e) => ({ type: e.type, at: e.created_at, repo: e.repo?.name }));
 }
 
-export async function loadProfile(token: string, login: string): Promise<Raw> {
+// Each server instance remembers profiles for an hour, so pages, preview images and the API share one fetch.
+const memo = new Map<string, { at: number; data: Promise<Raw> }>();
+
+export function getProfile(token: string, login: string): Promise<Raw> {
+  const key = login.toLowerCase();
+  const hit = memo.get(key);
+  if (hit && Date.now() - hit.at < 36e5) return hit.data;
+  const data = loadProfile(token, key);
+  memo.set(key, { at: Date.now(), data });
+  data.catch(() => memo.delete(key));
+  if (memo.size > 500) memo.delete(memo.keys().next().value as string);
+  return data;
+}
+
+/** True if this is a real GitHub account. Cheap when the profile is already remembered. */
+export async function exists(token: string, login: string): Promise<boolean> {
+  if (memo.has(login.toLowerCase())) return true;
+  const r = await fetch(`https://api.github.com/users/${login}`, { headers: headers(token) });
+  return r.ok;
+}
+
+async function loadProfile(token: string, login: string): Promise<Raw> {
   const first = await graphql(token, { login, after: null, first: true });
   if (!first) {
     // Not a user. Tell apart "nobody" from "an organisation".
-    const r = await fetch(`https://api.github.com/users/${login}`, { headers: headers(token), cache: "no-store" });
+    const r = await fetch(`https://api.github.com/users/${login}`, { headers: headers(token) });
     throw r.status === 404 ? new NotFound() : new NotAUser();
   }
 

@@ -16,16 +16,18 @@ const LEVELS = [0.05, 0.16, 0.34, 0.58, 0.82, 1];
  * slow waves, glow under the pointer and ripple when asked.
  * Without `tint` it runs in colour (landing page). With `tint` it is one quiet colour (story).
  */
-export default function Field({ ref, tint, strength = 1, className }: { ref?: Ref<FieldHandle>; tint?: string; strength?: number; className?: string }) {
+export default function Field({ ref, tint, strength = 1, speed = 1, calm: quiet = false, className }: { ref?: Ref<FieldHandle>; tint?: string; strength?: number; speed?: number; /** No squares flaring up on their own. */ calm?: boolean; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ px: -9999, py: -9999, ripples: [] as { x: number; y: number; t: number; power: number }[], t: 0, tint, strength });
+  const live = useRef({ px: -9999, py: -9999, ripples: [] as { x: number; y: number; t: number; power: number }[], t: 0, clock: 0, tint, strength, speed, quiet });
+  live.current.speed = speed;
+  live.current.quiet = quiet;
   live.current.tint = tint;
   live.current.strength = strength;
 
   useImperativeHandle(ref, () => ({
     ripple(x, y, power = 1) {
       const s = live.current;
-      s.ripples.push({ x, y, t: s.t, power });
+      s.ripples.push({ x, y, t: s.clock, power });
       if (s.ripples.length > 6) s.ripples.shift();
     },
     point(x, y) {
@@ -64,7 +66,8 @@ export default function Field({ ref, tint, strength = 1, className }: { ref?: Re
         const n = parseInt(s.tint.replace("#", ""), 16);
         rgb = `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
       }
-      s.ripples = s.ripples.filter((r) => t - r.t < 2.6);
+      const now = s.clock;
+      s.ripples = s.ripples.filter((r) => now - r.t < 2.6);
       for (let y = 0; y < rows; y++) {
         for (let x = 0; x < cols; x++) {
           const cx = x * step + step / 2, cy = y * step + step / 2, seed = seeds[y * cols + x];
@@ -72,11 +75,11 @@ export default function Field({ ref, tint, strength = 1, className }: { ref?: Re
           let v = Math.sin(x * 0.21 + t * 0.7) * Math.cos(y * 0.27 - t * 0.5) + Math.sin((x + y) * 0.11 + t * 0.35) + Math.sin(x * 0.05 - y * 0.09 + t * 0.2);
           v = Math.pow((v + 3) / 6, 2.4);
           // A few squares flare up on their own, like a busy day.
-          v += Math.max(0, Math.sin(t * (0.5 + seed) + seed * 50) - 0.92) * 6;
+          if (!s.quiet) v += Math.max(0, Math.sin(t * (0.5 + seed) + seed * 50) - 0.92) * 6;
           const near = Math.max(0, 1 - Math.hypot(cx - s.px, cy - s.py) / 230);
           v += near * near * 0.9;
           for (const r of s.ripples) {
-            const age = t - r.t, band = Math.abs(Math.hypot(cx - r.x, cy - r.y) - age * 560);
+            const age = now - r.t, band = Math.abs(Math.hypot(cx - r.x, cy - r.y) - age * 560);
             if (band < 90) v += (1 - band / 90) * Math.max(0, 1 - age / 2.6) * r.power;
           }
           const level = Math.min(5, Math.floor(v * 6));
@@ -93,7 +96,9 @@ export default function Field({ ref, tint, strength = 1, className }: { ref?: Re
     };
 
     const frame = (now: number) => {
-      s.t += Math.min(0.05, (now - last) / 1000);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      s.t += dt * s.speed; // the slow waves
+      s.clock += dt;       // ripples always travel at full speed
       last = now;
       draw();
       if (!calm) raf = requestAnimationFrame(frame);

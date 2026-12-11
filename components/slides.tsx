@@ -3,7 +3,7 @@
 import { cloneElement, isValidElement, useState, type ReactElement, type ReactNode } from "react";
 import { DAY, compact, fit, fmtDate, hourLabel, nf, parseDay, plural, u } from "@/lib/format";
 import { makeImage } from "@/lib/shareImage";
-import { AUTHOR, AUTHOR_URL, REPO_URL } from "@/lib/site";
+import { REPO_URL, SITE_URL } from "@/lib/site";
 import { summaryTiles, type Stats } from "@/lib/stats";
 
 export interface SlideDef {
@@ -62,7 +62,7 @@ function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
   const saveImage = async () => {
     setSave("Making it");
     try {
-      const blob = await makeImage(stats);
+      const blob = await makeImage(stats, weekBars(stats));
       const file = new File([blob], `${stats.login}-github-unwrapped.png`, { type: "image/png" });
       if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: "GitHub Unwrapped" }).catch(() => {});
@@ -79,11 +79,56 @@ function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
     }
   };
 
+  const url = `${SITE_URL}/u/${stats.login}`;
+  const text = `GitHub says I am ${stats.type.title}. What are you?`;
+  const copy = () => navigator.clipboard.writeText(url).then(() => flash(setLink, "Copied", "Copy link"), () => flash(setLink, "Copy failed", "Copy link"));
+
   return (
-    <div className="actions late" data-a="">
-      <button type="button" className="primary" onClick={saveImage}>{save}</button>
-      <button type="button" onClick={() => navigator.clipboard.writeText(location.href).then(() => flash(setLink, "Copied", "Copy link"), () => flash(setLink, "Copy failed", "Copy link"))}>{link}</button>
-      <button type="button" onClick={onClose}>Try another</button>
+    <>
+      <div className="actions late" data-a="">
+        <button type="button" className="primary" onClick={saveImage}>{save}</button>
+        <button type="button" onClick={copy}>{link}</button>
+      </div>
+      <div className="actions more late" data-a="">
+        <a href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer">Post on X</a>
+        <a href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer">LinkedIn</a>
+        <button type="button" onClick={onClose}>Try another</button>
+      </div>
+    </>
+  );
+}
+
+/** The year as 52 bars, one per week. Falls back to the repo wall when there is no calendar. */
+export function weekBars(s: Stats): number[] {
+  if (s.year) {
+    const weeks: number[] = [];
+    s.year.days.forEach(([, n], i) => { weeks[Math.floor(i / 7)] = (weeks[Math.floor(i / 7)] || 0) + n; });
+    const top = Math.max(1, ...weeks);
+    return weeks.slice(-52).map((n) => Math.sqrt(n / top));
+  }
+  return s.wall.slice(-52).map((n) => n / 4);
+}
+
+/** The card people take away: their name, their number, their colour. */
+function TradingCard({ s, avatar }: { s: Stats; avatar: string }) {
+  return (
+    <div className="tc-wrap" data-a="pop">
+      <div className="tc" style={{ "--h": s.hue } as React.CSSProperties}>
+        <div className="tc-top"><span>GitHub Unwrapped</span><span>{s.edition}</span></div>
+        <div className="tc-who">
+          <img src={avatar} alt="" />
+          <div>
+            <p className="tc-k">@{s.login} is</p>
+            <p className="tc-name" style={fit(s.type.title, 9.6, 58, 0.36)}>{s.type.title}</p>
+          </div>
+        </div>
+        <p className="tc-line">{s.type.line}</p>
+        <div className="tc-year" aria-hidden="true">{weekBars(s).map((v, i) => <i key={i} style={{ height: `${Math.max(8, v * 100)}%` }} />)}</div>
+        <div className="tc-grid">
+          {summaryTiles(s).map(([v, l]) => <div key={l}><b style={fit(v, 5.4, 18.5, 0.56)}>{v}</b><span>{l}</span></div>)}
+        </div>
+        <div className="tc-foot"><span>{SITE_URL.replace(/^https?:\/\//, "")}</span><span>★</span></div>
+      </div>
     </div>
   );
 }
@@ -341,23 +386,20 @@ export function buildSlides(s: Stats, onClose: () => void): SlideDef[] {
   S.push({
     theme: "ink",
     final: true,
+    lead: true,
     cls: "final",
     a: <>
-      <img className="avatar-sm" data-a="pop" src={avatar} alt="" />
-      <p className="k" data-a="">@{s.login} is</p>
-      <div className="big wrap" data-a="wipe" style={{ fontSize: u(s.type.title.length > 16 ? 13 : 15.5), marginTop: 0 }}>{s.type.title}</div>
-      <p className="p" data-a="" style={{ marginTop: 0 }}>{s.type.line}</p>
-      <Actions stats={s} onClose={onClose} />
-    </>,
-    b: <>
-      <div className="grid">
-        {summaryTiles(s).map(([v, l]) => <div className="chip" data-a="" key={l}><b style={fit(v, 5.6, 30, 0.58)}>{v}</b><span>{l}</span></div>)}
+      <div className="wide-only">
+        <p className="k" data-a="">That is a wrap</p>
+        <H>{s.name.split(" ")[0]}, this card is <b>yours.</b></H>
+        <p className="p" data-a="">Nobody else gets this name, number and colour. Save it. Post it.</p>
       </div>
-      <a className="star-btn" data-a="" href={REPO_URL} target="_blank" rel="noreferrer">
+      <Actions stats={s} onClose={onClose} />
+      <a className="star-btn late" data-a="" href={REPO_URL} target="_blank" rel="noreferrer">
         <span aria-hidden="true">★</span> Liked it? Star it on GitHub
       </a>
-      <a className="by-line" data-a="" href={AUTHOR_URL} target="_blank" rel="noreferrer">Made by <b>@{AUTHOR}</b></a>
     </>,
+    b: <TradingCard s={s} avatar={avatar} />,
   });
 
   return S;

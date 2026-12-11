@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useSpring, type Variants } from "motion/react";
 import Field, { type FieldHandle } from "./Field";
-import { AUTHOR, AUTHOR_URL, REPO_URL } from "@/lib/site";
+import Sections from "./Sections";
+import { REPO_URL } from "@/lib/site";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 
@@ -108,6 +109,7 @@ export default function Home({ onSubmit, busy, error, initial }: {
   const [hint, setHint] = useState("username");
   const [step, setStep] = useState(0);
   const root = useRef<HTMLElement>(null);
+  const [far, setFar] = useState(false);
   const field = useRef<FieldHandle>(null);
   const button = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -120,9 +122,22 @@ export default function Home({ onSubmit, busy, error, initial }: {
     const r = button.current!.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   };
+  /** Screen position to a position inside the hero, which scrolls with the page. */
+  const local = (x: number, y: number) => {
+    const r = root.current!.getBoundingClientRect();
+    return [x - r.left, y - r.top] as const;
+  };
+  const ripple = (at: { x: number; y: number }, power: number) => field.current?.ripple(...local(at.x, at.y), power);
   const send = (login: string) => {
     const at = centre();
-    field.current?.ripple(at.x, at.y, 1.4);
+    ripple(at, 1.4);
+    setFar(false);
+    onSubmit(login, at);
+  };
+  /** Someone picked a profile further down the page. */
+  const pick = (login: string, at: { x: number; y: number }) => {
+    setValue(login);
+    setFar(true);
     onSubmit(login, at);
   };
 
@@ -148,24 +163,20 @@ export default function Home({ onSubmit, busy, error, initial }: {
     if (!busy) return setStep(0);
     const t = setInterval(() => {
       setStep((s) => Math.min(s + 1, LOADING.length - 1));
-      const at = centre();
-      field.current?.ripple(at.x, at.y, 1);
+      ripple(centre(), 1);
     }, 1100);
     return () => clearInterval(t);
   }, [busy]);
 
-  useEffect(() => { input.current?.focus(); }, []);
+  useEffect(() => { if (scrollY < 10) input.current?.focus({ preventScroll: true }); }, []);
 
   return (
-    <motion.main
+    <motion.div className="home" initial="hidden" animate="show" exit={{ opacity: 0, transition: { duration: 0.5, ease: EASE } }} variants={page}>
+    <main
       ref={root}
-      className="home"
-      initial="hidden"
-      animate="show"
-      exit={{ opacity: 0, scale: 1.06, filter: "blur(14px)", transition: { duration: 0.6, ease: EASE } }}
-      variants={page}
+      className="hero"
       onPointerMove={(e) => {
-        field.current?.point(e.clientX, e.clientY);
+        field.current?.point(...local(e.clientX, e.clientY));
         if (e.pointerType !== "mouse") return;
         root.current!.style.setProperty("--mx", ((e.clientX / innerWidth) * 2 - 1).toFixed(3));
         root.current!.style.setProperty("--my", ((e.clientY / innerHeight) * 2 - 1).toFixed(3));
@@ -175,10 +186,10 @@ export default function Home({ onSubmit, busy, error, initial }: {
         my.set(pull ? dy * 0.28 : 0);
       }}
       onPointerLeave={() => { field.current?.point(-9999, -9999); mx.set(0); my.set(0); }}
-      onPointerDown={(e) => field.current?.ripple(e.clientX, e.clientY, 0.9)}
+      onPointerDown={(e) => ripple({ x: e.clientX, y: e.clientY }, 0.6)}
     >
       <div className="home-blobs" aria-hidden="true"><i /><i /><i /></div>
-      <Field ref={field} className="field" />
+      <Field ref={field} className="field" strength={0.42} speed={0.45} calm />
 
       <motion.header
         className="top"
@@ -187,10 +198,6 @@ export default function Home({ onSubmit, busy, error, initial }: {
         transition={{ delay: 0.8, duration: 0.7, ease: EASE }}
         onPointerDown={(e) => e.stopPropagation()}
       >
-        <a className="by" href={AUTHOR_URL} target="_blank" rel="noreferrer">
-          <img src={`${AUTHOR_URL}.png?size=64`} alt="" />
-          <span>Made by <b>{AUTHOR}</b></span>
-        </a>
         <motion.a className="star" href={REPO_URL} target="_blank" rel="noreferrer" whileHover={{ scale: 1.06, y: -2 }} whileTap={{ scale: 0.95 }}>
           <motion.span aria-hidden="true" animate={{ rotate: [0, 0, 72, 72], scale: [1, 1.35, 1.35, 1] }} transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 2.6, ease: "easeInOut" }}>★</motion.span>
           Star on GitHub
@@ -204,7 +211,7 @@ export default function Home({ onSubmit, busy, error, initial }: {
             <br />
             <em><Letters text="unwrapped." /></em>
           </motion.h1>
-          <motion.p className="lede" variants={rise}>Type a username. Get the story of their code.</motion.p>
+          <motion.p className="lede" variants={rise}>Your GitHub Wrapped, as a story. Type a username.</motion.p>
 
           <motion.form
             variants={rise}
@@ -226,6 +233,7 @@ export default function Home({ onSubmit, busy, error, initial }: {
                 spellCheck={false}
               />
             </label>
+            <motion.span className="nazar" aria-hidden="true" style={{ x: bx, y: by }}>🧿</motion.span>
             <motion.button ref={button} id="goBtn" type="submit" disabled={busy} style={{ x: bx, y: by }} whileHover={{ scale: 1.06 }} whileTap={{ scale: 0.94 }}>
               Unwrap
             </motion.button>
@@ -266,6 +274,15 @@ export default function Home({ onSubmit, busy, error, initial }: {
           ))}
         </motion.div>
       </motion.div>
-    </motion.main>
+    </main>
+
+    <Sections onPick={pick} busy={busy} />
+
+    {far && (busy || error) && (
+      <motion.p className={`toast ${error ? "err" : ""}`} role="status" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
+        {busy ? `Opening @${value}` : error}
+      </motion.p>
+    )}
+    </motion.div>
   );
 }

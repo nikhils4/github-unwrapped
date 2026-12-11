@@ -1,4 +1,4 @@
-import { NotAUser, NotFound, loadProfile } from "@/lib/server/profile";
+import { NotAUser, NotFound, getProfile } from "@/lib/server/profile";
 
 /*
  * GET /api/profile/:login
@@ -17,7 +17,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ login: 
   if (!token) return fallback("no-token");
 
   try {
-    const data = await loadProfile(token, login);
+    const data = await getProfile(token, login);
     return Response.json(data, {
       headers: {
         "Cache-Control": "public, max-age=300",

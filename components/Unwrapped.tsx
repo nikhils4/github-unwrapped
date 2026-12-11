@@ -1,21 +1,47 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig } from "motion/react";
 import Home from "./Home";
 import Story from "./Story";
-import { WrapError, load } from "@/lib/github";
+import { WrapError, load, type Raw } from "@/lib/github";
 import { compute, type Stats } from "@/lib/stats";
 
-export default function Unwrapped() {
+type Point = { x: number; y: number };
+const TITLE = "GitHub Unwrapped: Your GitHub Wrapped as an Animated Story";
+
+/** Count a story once per visit, for the globe on the home page. */
+function note(login: string) {
+  try {
+    const key = "uw:seen:" + login.toLowerCase();
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+  } catch {}
+  fetch("/api/pulse", { method: "POST", body: JSON.stringify({ login }), headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
+}
+
+/**
+ * The whole app. On the home page it starts at the form. On /u/name it opens
+ * that person's story: straight away when the server sent their data (`initial`),
+ * otherwise by loading it in the browser. `children` is what shows until then.
+ */
+export default function Unwrapped({ preset = "", initial, missing, children }: { preset?: string; initial?: Raw; missing?: boolean; children?: ReactNode }) {
   const [stats, setStats] = useState<Stats | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [origin, setOrigin] = useState({ x: 0, y: 0 });
-  const [preset, setPreset] = useState<string | null>(null);
+  const [busy, setBusy] = useState(!!preset && !initial && !missing);
+  const [error, setError] = useState(missing ? "No one on GitHub has that username." : "");
+  const [origin, setOrigin] = useState<Point>({ x: 0, y: 0 });
+  const [waiting, setWaiting] = useState(!!initial);
   const working = useRef(false);
 
-  const unwrap = useCallback(async (raw: string, from: { x: number; y: number }) => {
+  const open = useCallback((result: Stats, from: Point) => {
+    history.replaceState(null, "", "/u/" + encodeURIComponent(result.login));
+    document.title = `@${result.login} is ${result.type.title} · GitHub Unwrapped`;
+    setOrigin(from);
+    setStats(result);
+    note(result.login);
+  }, []);
+
+  const unwrap = useCallback(async (raw: string, from: Point) => {
     if (working.current) return;
     const login = raw.trim().replace(/^@/, "").replace(/^https?:\/\/github\.com\//i, "").split("/")[0];
     if (!/^[a-z\d][a-z\d-]{0,38}$/i.test(login)) {
@@ -26,11 +52,7 @@ export default function Unwrapped() {
     setBusy(true);
     setError("");
     try {
-      const result = compute(await load(login));
-      history.replaceState(null, "", "?u=" + encodeURIComponent(result.login));
-      document.title = `${result.login} · GitHub Unwrapped`;
-      setOrigin(from);
-      setStats(result);
+      open(compute(await load(login)), from);
     } catch (e) {
       if (!(e instanceof WrapError)) console.error(e);
       setError(e instanceof WrapError ? e.message : "Something broke while reading that profile. Try again.");
@@ -38,25 +60,36 @@ export default function Unwrapped() {
       working.current = false;
       setBusy(false);
     }
-  }, []);
+  }, [open]);
 
   const close = useCallback(() => {
-    history.replaceState(null, "", location.pathname);
-    document.title = "GitHub Unwrapped";
+    history.replaceState(null, "", "/");
+    document.title = TITLE;
     setStats(null);
   }, []);
 
-  // A shared link opens straight into that person's story.
   useEffect(() => {
-    const name = new URLSearchParams(location.search).get("u") || "";
-    setPreset(name);
-    if (name) unwrap(name, { x: innerWidth / 2, y: innerHeight / 2 });
-  }, [unwrap]);
+    const centre = { x: innerWidth / 2, y: innerHeight / 2 };
+    // Old share links looked like /?u=name.
+    const old = new URLSearchParams(location.search).get("u");
+    if (initial) {
+      // Worked out here, not on the server, so the clock card is in the visitor's own time.
+      open(compute(initial), centre);
+      setWaiting(false);
+    } else if ((preset && !missing) || old) {
+      unwrap(preset || old!, centre);
+    }
+  }, [initial, preset, missing, open, unwrap]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("in-story", !!stats);
+  }, [stats]);
 
   return (
     <MotionConfig reducedMotion="user">
+      {waiting && children}
       <AnimatePresence>
-        {!stats && preset !== null && <Home key="home" onSubmit={unwrap} busy={busy} error={error} initial={preset} />}
+        {!stats && !waiting && <Home key="home" onSubmit={unwrap} busy={busy} error={error} initial={preset} />}
         {stats && <Story key={stats.login} stats={stats} origin={origin} onClose={close} />}
       </AnimatePresence>
     </MotionConfig>

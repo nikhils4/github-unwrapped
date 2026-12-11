@@ -1,0 +1,11 @@
+import type { MetadataRoute } from "next";
+import { FEATURED } from "@/lib/faq";
+import { SITE_URL } from "@/lib/site";
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  const now = new Date();
+  return [
+    { url: SITE_URL, lastModified: now, changeFrequency: "daily", priority: 1 },
+    ...FEATURED.map(([login]) => ({ url: `${SITE_URL}/u/${login}`, lastModified: now, changeFrequency: "daily" as const, priority: 0.7 })),
+  ];
+}

@@ -49,6 +49,10 @@ export interface Stats {
     weekendPct: number;
   } | null;
   type: { title: string; line: string };
+  /** Their account number, used as the card's edition number. */
+  edition: string;
+  /** A colour of their own, 0 to 360, derived from the account number. */
+  hue: number;
 }
 
 function tally<T, K>(list: T[], fn: (x: T) => K | null | undefined) {
@@ -146,7 +150,7 @@ export function compute(d: Raw): Stats {
     }
   }
 
-  const s: Omit<Stats, "type"> = {
+  const s: Omit<Stats, "type" | "edition" | "hue"> = {
     login: usr.login,
     name: usr.name || usr.login,
     avatar: usr.avatar,
@@ -184,28 +188,54 @@ export function compute(d: Raw): Stats {
     hotRepo: hot ? { name: hot[0].split("/").pop() as string, n: hot[1] } : null,
     year,
   };
-  return { ...s, type: archetype(s) };
+  return { ...s, type: archetype(s), edition: "No. " + nf(usr.id), hue: Math.round((usr.id * 137.508) % 360) };
 }
 
-/** Pick the one label that fits this person best. Each candidate scores itself; highest wins. */
-function archetype(s: Omit<Stats, "type">) {
-  const live = s.clock && !s.clock.fromRepos ? s.clock : null;
-  const c: [string, string, number][] = [
-    ["The Quiet Builder", "No noise. Just work that keeps showing up.", 0.3],
-    ["The Night Owl", "Your best ideas arrive after everyone logs off.", live?.label === "Night owl" ? 0.55 + live.latePct / 200 : 0],
-    ["The Early Bird", "Shipping before the world has had coffee.", live?.label === "Early bird" ? 0.7 : 0],
-    ["The Polyglot", `${s.langCount} languages and counting. Syntax is just a detail.`, s.langCount >= 6 ? 0.4 + s.langCount / 20 : 0],
-    ["The Specialist", `${s.langs[0]?.name} is home. You know every corner of it.`, s.ownCount >= 6 && s.langs[0]?.pct >= 70 ? 0.45 + s.langs[0].pct / 250 : 0],
-    ["The Marathoner", `${s.year?.longest} days in a row. You do not miss.`, s.year && s.year.longest >= 21 ? 0.5 + s.year.longest / 120 : 0],
-    ["The Star Maker", `${compact(s.stars)} stars. People keep what you make.`, s.stars >= 300 ? 0.6 + Math.log10(s.stars) / 10 : 0],
-    ["The Idea Machine", "You start more things than most people finish thinking about.", s.ownCount >= 12 && s.oneDay / s.ownCount >= 0.3 ? 0.45 + s.oneDay / s.ownCount / 2 : 0],
-    ["The Archaeologist", "Your profile is a museum of earlier versions of you.", s.ownCount >= 8 && s.deadPct >= 55 ? 0.4 + s.deadPct / 250 : 0],
-    ["The Weekend Warrior", "The real work starts when the work week ends.", s.year && s.year.weekendPct >= 38 ? 0.5 + s.year.weekendPct / 200 : 0],
-    ["The Machine", `${nf(s.year?.total || 0)} contributions in a year. That is not a hobby.`, s.year && s.year.total >= 2500 ? 0.75 + s.year.total / 20000 : 0],
-    ["The Newcomer", "Day one energy. The story is just starting.", s.daysOn < 200 ? 0.9 : 0],
+/**
+ * Give this person a name of their own: a core type plus one word from a second trait,
+ * like "The Prolific Marathoner". Every candidate scores itself and the highest wins.
+ * Nothing here depends on the viewer's time zone, so the name is the same for everyone.
+ */
+function archetype(s: Omit<Stats, "type" | "edition" | "hue">) {
+  const years = Math.floor(s.yearsOn);
+  const share = s.ownCount ? s.oneDay / s.ownCount : 0;
+  const lang = s.langs[0];
+
+  // [name, line, score, trait]
+  const cores: [string, string, number, string][] = [
+    ["Quiet Builder", "No noise. Just work that keeps showing up.", 0.3, ""],
+    ["Polyglot", `${s.langCount} languages and counting. Syntax is just a detail.`, s.langCount >= 6 ? 0.4 + s.langCount / 20 : 0, "langs"],
+    ["Specialist", `${lang?.name} is home. You know every corner of it.`, s.ownCount >= 6 && lang?.pct >= 70 ? 0.45 + lang.pct / 250 : 0, "lang"],
+    ["Marathoner", `${s.year?.longest} days in a row. You do not miss.`, s.year && s.year.longest >= 21 ? 0.5 + s.year.longest / 120 : 0, "streak"],
+    ["Star Maker", `${compact(s.stars)} stars. People keep what you make.`, s.stars >= 300 ? 0.6 + Math.log10(s.stars) / 10 : 0, "stars"],
+    ["Idea Machine", "You start more things than most people finish thinking about.", s.ownCount >= 12 && share >= 0.3 ? 0.45 + share / 2 : 0, "restless"],
+    ["Archaeologist", "Your profile is a museum of earlier versions of you.", s.ownCount >= 8 && s.deadPct >= 55 ? 0.4 + s.deadPct / 250 : 0, "old"],
+    ["Weekend Warrior", "The real work starts when the work week ends.", s.year && s.year.weekendPct >= 38 ? 0.5 + s.year.weekendPct / 200 : 0, "weekend"],
+    ["Machine", `${nf(s.year?.total || 0)} contributions in a year. That is not a hobby.`, s.year && s.year.total >= 2500 ? 0.75 + s.year.total / 20000 : 0, "volume"],
+    ["Collector", `${nf(s.forkedCount)} forks on the shelf. You keep the good stuff close.`, s.forkedCount >= 20 && s.forkedCount > s.ownCount ? 0.6 : 0, "forks"],
+    ["Veteran", `${years} years in. You were here before it was cool.`, years >= 12 ? 0.5 + years / 60 : 0, "years"],
+    ["Sprinter", `${nf(s.year?.best.n || 0)} contributions in a single day. Then a nap.`, s.year && s.year.best.n >= 60 && s.year.longest < 14 ? 0.62 : 0, "burst"],
+    ["Newcomer", "Day one energy. The story is just starting.", s.daysOn < 200 ? 0.9 : 0, "new"],
   ];
-  const [title, line] = c.sort((a, b) => b[2] - a[2])[0];
-  return { title, line };
+  const [core, line, , coreTrait] = cores.sort((a, b) => b[2] - a[2])[0];
+
+  // [word, score, trait]
+  const words: [string, number, string][] = [
+    ["Legendary", s.stars >= 5000 ? 1 : 0, "stars"],
+    ["Daily", s.year && s.year.off <= 60 ? 0.7 : 0, "streak"],
+    ["Relentless", s.year && s.year.longest >= 30 ? 0.5 + s.year.longest / 300 : 0, "streak"],
+    ["Prolific", s.ownCount >= 40 ? 0.5 + s.ownCount / 1000 : 0, "volume2"],
+    ["Veteran", years >= 10 ? 0.52 : 0, "years"],
+    ["Weekend", s.year && s.year.weekendPct >= 38 ? 0.5 : 0, "weekend"],
+    ["Restless", s.ownCount >= 12 && share >= 0.3 ? 0.48 : 0, "restless"],
+    ["Rising", s.stars >= 50 && s.stars < 5000 ? 0.46 : 0, "stars"],
+    ["Multilingual", s.langCount >= 6 ? 0.45 : 0, "langs"],
+    ["Nostalgic", s.ownCount >= 8 && s.deadPct >= 70 ? 0.44 : 0, "old"],
+    ["Fresh", s.daysOn < 365 ? 0.5 : 0, "new"],
+    [lang && /^[\w+#.]{1,10}$/.test(lang.name) ? lang.name : "", lang ? 0.4 : 0, "langs"],
+  ];
+  const word = words.filter((w) => w[0] && w[1] > 0 && w[2] !== coreTrait).sort((a, b) => b[1] - a[1])[0];
+  return { title: `The ${word ? word[0] + " " : ""}${core}`, line };
 }
 
 /** The six numbers on the last card and on the saved image. */
