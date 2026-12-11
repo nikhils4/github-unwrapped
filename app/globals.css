@@ -595,27 +595,30 @@ button.by-line { width: 100%; padding: calc(1.5 * var(--u)) 0; opacity: .75; cur
 .toast { position: fixed; z-index: 5; left: 50%; bottom: 26px; translate: -50% 0; padding: 13px 22px; border-radius: 999px; background: var(--paper); color: var(--ink); font-family: var(--mono); font-size: 14px; font-weight: 600; box-shadow: 0 14px 50px rgba(0, 0, 0, .5); max-width: calc(100vw - 32px); }
 .toast.err { background: #ff8a73; }
 
-/* Who backs the project: top left of the hero, visible on load. */
-.backer { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 10px; height: 46px; padding: 0 18px 0 14px; border-radius: 999px; text-decoration: none; color: var(--paper); background: rgba(11, 11, 15, .55); border: 1px solid rgba(255, 255, 255, .18); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: border-color .2s; }
-.backer:hover { border-color: rgba(255, 255, 255, .5); }
-.backer::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .22) 50%, transparent 65%); translate: -100% 0; animation: backer-sheen 4s ease-in-out 1.5s infinite; pointer-events: none; }
-@keyframes backer-sheen { 0% { translate: -100% 0; } 45%, 100% { translate: 100% 0; } }
-.backer > span { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; }
-.backer em { font-style: normal; font-family: var(--mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; opacity: .6; }
-.backer svg { width: 22px; height: 22px; fill: var(--lime); flex: none; }
-.backer b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
-@media (max-width: 520px) { .backer { height: 40px; padding: 0 14px 0 11px; gap: 7px; } .backer em { font-size: 9px; } .backer b { font-size: 14px; } .backer svg { width: 18px; height: 18px; } }
-@media (prefers-reduced-motion: reduce) { .backer::after { animation: none; } }
+/* Who backs the project: top left of the hero, visible on load. A light chip so each logo keeps its own colour. */
+.backer { position: relative; display: inline-flex; padding: 2.5px; border-radius: 18px; text-decoration: none; overflow: hidden; isolation: isolate; box-shadow: 0 10px 40px rgba(0, 0, 0, .45); transition: scale .25s var(--ease); }
+.backer:hover { scale: 1.05; }
+/* The rim: a sweep of colour that keeps turning. */
+.backer::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: 260%; aspect-ratio: 1; translate: -50% -50%; background: conic-gradient(from 0deg, var(--lime), #7df9ff, #ff7ad9, #ffd84d, var(--brand, var(--lime)), var(--lime)); animation: spin 5s linear infinite; }
+.backer-face { display: block; perspective: 500px; background: var(--paper); border-radius: 15.5px; padding: 8px 16px 8px 12px; min-width: 164px; }
+.backer-in { display: flex; align-items: center; gap: 11px; white-space: nowrap; transform-origin: 50% 50%; }
+.backer svg { width: 28px; height: 28px; fill: var(--brand); flex: none; }
+.backer-in > span { display: block; line-height: 1.1; }
+.backer em { display: block; font-style: normal; font-family: var(--mono); font-size: 9px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(11, 11, 15, .55); margin-bottom: 2px; }
+.backer b { display: block; font-size: 17px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+@media (max-width: 520px) { .backer-face { min-width: 138px; padding: 6px 12px 6px 9px; } .backer-in { gap: 8px; } .backer svg { width: 22px; height: 22px; } .backer em { font-size: 8px; } .backer b { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .backer::before { animation: none; } }
 
-/* A small strip right under the hero. */
-.backers { max-width: 1120px; margin: 0 auto; padding: 44px 24px 0; display: flex; align-items: center; gap: 14px 28px; flex-wrap: wrap; }
-.backers .kicker { color: var(--paper); opacity: .55; }
-.backers > div { display: flex; flex-wrap: wrap; gap: 12px; }
-.backers a { display: flex; align-items: center; gap: 14px; padding: 14px 22px 14px 18px; border-radius: 18px; text-decoration: none; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .12); transition: border-color .2s, background .2s; }
-.backers a:hover { border-color: var(--lime); background: rgba(255, 255, 255, .08); }
-.backers svg { width: 34px; height: 34px; fill: var(--lime); flex: none; }
-.backers span { font-weight: 800; font-size: 20px; letter-spacing: -.02em; line-height: 1.1; }
-.backers em { display: block; font-style: normal; font-family: var(--mono); font-weight: 500; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; opacity: .55; margin-bottom: 4px; }
+/* The same names again, drifting across the footer. */
+.thanks { width: min(100%, 760px); overflow: hidden; margin: 6px 0 4px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+.thanks-track { display: inline-flex; white-space: nowrap; will-change: transform; }
+.thanks-track > div { display: inline-flex; gap: 14px; padding-right: 14px; }
+.thanks a { display: inline-flex; align-items: center; gap: 10px; padding: 9px 16px 9px 12px; border-radius: 14px; background: var(--paper); text-decoration: none; text-align: left; transition: scale .2s var(--ease); }
+.thanks a:hover { scale: 1.05; }
+.thanks svg { width: 24px; height: 24px; fill: var(--brand); flex: none; }
+.thanks span { font-size: 15px; font-weight: 800; letter-spacing: -.01em; line-height: 1.1; color: var(--ink); }
+.thanks em { display: block; font-style: normal; font-family: var(--mono); font-size: 8.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(11, 11, 15, .55); margin-bottom: 2px; }
+@media (prefers-reduced-motion: reduce) { .thanks-track { transform: none !important; } }
 
 /* Quiet links under the two main buttons on the last card. */
 .mini { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0; margin-top: calc(2.4 * var(--u)); }

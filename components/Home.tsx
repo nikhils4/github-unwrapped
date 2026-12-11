@@ -39,25 +39,33 @@ function Letters({ text }: { text: string }) {
   );
 }
 
-/* Who backs the project. With more than one, the pill turns them over one at a time. */
+/* Who backs the project: a light chip with a turning rim of colour. The names flip over one at a time. */
 function Backers() {
   const [i, setI] = useState(0);
   useEffect(() => {
     if (BACKERS.length < 2) return;
-    const t = setInterval(() => setI((n) => (n + 1) % BACKERS.length), 3200);
+    const t = setInterval(() => setI((n) => (n + 1) % BACKERS.length), 3400);
     return () => clearInterval(t);
   }, []);
   const b = BACKERS[i];
   if (!b) return <span />;
   return (
-    <a className="backer" href={b.href} target="_blank" rel="noreferrer">
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span key={b.name} initial={{ y: 18, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -18, opacity: 0 }} transition={{ duration: 0.35, ease: EASE }}>
-          <em>{b.role}</em>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={b.path} /></svg>
-          <b>{b.name}</b>
-        </motion.span>
-      </AnimatePresence>
+    <a className="backer" href={b.href} target="_blank" rel="noreferrer" style={{ "--brand": b.color } as React.CSSProperties}>
+      <span className="backer-face">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={b.name}
+            className="backer-in"
+            initial={{ rotateX: -90, opacity: 0 }}
+            animate={{ rotateX: 0, opacity: 1 }}
+            exit={{ rotateX: 90, opacity: 0 }}
+            transition={{ duration: 0.32, ease: EASE }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={b.path} /></svg>
+            <span><em>{b.role}</em><b>{b.name}</b></span>
+          </motion.span>
+        </AnimatePresence>
+      </span>
     </a>
   );
 }

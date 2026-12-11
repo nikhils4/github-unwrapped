@@ -90,21 +90,6 @@ function Pulse() {
 export default function Sections({ onPick, busy }: { onPick: Pick; busy: boolean }) {
   return (
     <div className="below" data-busy={busy || undefined}>
-      {/* A strip of backers, once there is more than one. A single one already sits at the top of the page. */}
-      {BACKERS.length > 1 && (
-        <section className="backers" aria-label="Who backs this project">
-          <p className="kicker">Backed by</p>
-          <div>
-            {BACKERS.map((b) => (
-              <motion.a key={b.name} href={b.href} target="_blank" rel="noreferrer" {...reveal} whileHover={{ y: -4 }}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d={b.path} /></svg>
-                <span><em>{b.role}</em>{b.name}</span>
-              </motion.a>
-            ))}
-          </div>
-        </section>
-      )}
-
       <Pulse />
 
       <section className="band" aria-labelledby="ex-h">
@@ -159,6 +144,22 @@ export default function Sections({ onPick, busy }: { onPick: Pick; busy: boolean
       <footer className="foot">
         <button type="button" className="again" onClick={() => scrollTo({ top: 0, behavior: "smooth" })}>Unwrap a profile ↑</button>
         <p><a href={REPO_URL} target="_blank" rel="noreferrer">★ Star on GitHub</a></p>
+        {BACKERS.length > 0 && (
+          <div className="thanks" aria-label="Who backs this project">
+            <motion.div className="thanks-track" animate={{ x: ["0%", "-50%"] }} transition={{ duration: 26, ease: "linear", repeat: Infinity }}>
+              {[0, 1].map((half) => (
+                <div key={half} aria-hidden={half === 1}>
+                  {Array.from({ length: 4 }, () => BACKERS).flat().map((b, k) => (
+                    <a key={k} href={b.href} target="_blank" rel="noreferrer" tabIndex={half || k >= BACKERS.length ? -1 : 0} style={{ "--brand": b.color } as React.CSSProperties}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={b.path} /></svg>
+                      <span><em>{b.role}</em>{b.name}</span>
+                    </a>
+                  ))}
+                </div>
+              ))}
+            </motion.div>
+          </div>
+        )}
         <p className="quiet">Open source. Not affiliated with GitHub. By <a href={AUTHOR_URL} target="_blank" rel="noreferrer">{AUTHOR}</a>.</p>
       </footer>
     </div>
