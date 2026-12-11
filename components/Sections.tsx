@@ -55,11 +55,7 @@ function Count({ to }: { to: number }) {
   return <span ref={el}>0</span>;
 }
 
-const LIME: [number, number, number] = [0.78, 1, 0.24];
-const VIOLET: [number, number, number] = [0.56, 0.44, 1];
-const PINK: [number, number, number] = [1, 0.48, 0.85];
-
-/** The live part: a globe of where stories were opened, running counts, and every country. No names. */
+/** The live part: a globe of where stories were opened, the running count, and every country. No names. */
 function Pulse() {
   const data = usePulse();
   const [all, setAll] = useState(false);
@@ -67,23 +63,17 @@ function Pulse() {
   const [picked, setPicked] = useState<string | null>(null);
   const [focus, setFocus] = useState<[number, number] | null>(null);
 
-  // Violet: a country, sized by its total. Lime: a spot about 100 km across. Pink: the newest few.
+  // One dot per country, bigger where more stories were opened.
   const dots = useMemo<Dot[]>(() => {
-    if (!data) return [];
     const out: Dot[] = [];
-    for (const c of data.countries) {
+    for (const c of data?.countries || []) {
       const at = CENTROIDS[c.code];
-      if (at) out.push({ location: at, size: 0.035 + Math.min(0.09, 0.0045 * Math.sqrt(c.n)), color: VIOLET });
+      if (at) out.push({ location: at, size: 0.035 + Math.min(0.09, 0.0045 * Math.sqrt(c.n)) });
     }
-    for (const [lat, lng, n] of data.cells) out.push({ location: [lat, lng], size: 0.02 + Math.min(0.045, 0.009 * Math.sqrt(n)), color: LIME });
-    data.points.slice(0, 5).forEach((location, i) => out.push({ location, size: 0.05 - i * 0.004, color: PINK }));
     return out;
   }, [data]);
 
-  const top = data?.countries[0]?.n || 1;
   const shown = all ? data?.countries : data?.countries.slice(0, 6);
-  const peak = Math.max(1, ...(data?.hours || []));
-  const charted = (data?.hours || []).filter(Boolean).length >= 3;
 
   return (
     <section className="band pulse" id="live" aria-labelledby="pulse-h">
@@ -91,30 +81,14 @@ function Pulse() {
         <p className="kicker"><i className="live" /> Live</p>
         <h2 id="pulse-h">Unwrapped around the world.</h2>
         {data && !data.count && <p className="count">Just launched. Be the first dot on the globe.</p>}
-
-        {!!data?.count && (
-          <dl className="tally">
-            <div><dt>Stories</dt><dd><Count to={data.count} /></dd></div>
-            <div><dt>Countries</dt><dd><Count to={data.countries.length} /></dd></div>
-            {data.hour > 0 && <div><dt>Last hour</dt><dd><Count to={data.hour} /></dd></div>}
-          </dl>
-        )}
-
-        {charted && (
-          <div className="hours" role="img" aria-label={`Stories per hour over the last day. ${nf(data!.day)} in total.`}>
-            {data!.hours.map((n, i) => <i key={i} style={{ height: `${Math.max(4, (n / peak) * 100)}%` }} data-now={i === 23 || undefined} />)}
-            <span>Last 24 hours</span>
-          </div>
-        )}
+        {!!data?.count && <p className="count"><Count to={data.count} /> stories opened in {nf(data.countries.length)} countries</p>}
 
         {!!shown?.length && (
           <>
-            <h3>Where from</h3>
             <ul className="places" data-all={all || undefined}>
               {shown.map((c) => (
                 <li key={c.code}>
                   <button type="button" aria-pressed={picked === c.code} disabled={!CENTROIDS[c.code]} onClick={() => { setPicked(c.code); setFocus([...CENTROIDS[c.code]]); }}>
-                    <i style={{ width: `${Math.max(1.5, (c.n / top) * 100)}%` }} />
                     <span>{flag(c.code)} {c.name}</span>
                     <b>{nf(c.n)}</b>
                   </button>
@@ -122,7 +96,7 @@ function Pulse() {
               ))}
             </ul>
             {data!.countries.length > 6 && (
-              <button type="button" className="more" onClick={() => setAll(!all)}>{all ? "Show top 6" : `Show all ${data!.countries.length} countries`}</button>
+              <button type="button" className="more" onClick={() => setAll(!all)}>{all ? "Show fewer" : `All ${data!.countries.length} countries`}</button>
             )}
           </>
         )}
@@ -133,7 +107,6 @@ function Pulse() {
           <button type="button" aria-pressed={flat} onClick={() => setFlat(true)}>Map</button>
         </div>
         <Globe dots={dots} focus={focus} flat={flat} />
-        <p className="key"><span><i style={{ background: "#8f70ff" }} /> Country</span><span><i style={{ background: "var(--lime)" }} /> Area</span><span><i style={{ background: "#ff7ad9" }} /> Just now</span></p>
         <p className="quiet">Drag to spin. Tap a country to find it.</p>
       </motion.div>
     </section>
