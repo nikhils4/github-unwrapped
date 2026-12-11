@@ -1,6 +1,6 @@
 "use client";
 
-import { cloneElement, isValidElement, useState, type ReactElement, type ReactNode } from "react";
+import { cloneElement, isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { DAY, compact, fit, fmtDate, hourLabel, nf, parseDay, plural, u } from "@/lib/format";
 import { makeImage } from "@/lib/shareImage";
 import { REPO_URL, SITE_URL } from "@/lib/site";
@@ -57,19 +57,34 @@ function weight(mb: number): ReactNode {
 function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
   const [save, setSave] = useState("Save image");
   const [link, setLink] = useState("Copy link");
-  const flash = (set: (s: string) => void, now: string, back: string) => { set(now); setTimeout(() => set(back), 1800); };
+  const [x, setX] = useState("Post on X");
+  const [li, setLi] = useState("LinkedIn");
+  const flash = (set: (s: string) => void, now: string, back: string, ms = 1800) => { set(now); setTimeout(() => set(back), ms); };
+
+  // The card is drawn as soon as this screen shows, so sharing never has to wait for it.
+  const card = useRef<Promise<Blob> | null>(null);
+  const picture = () => (card.current ??= makeImage(stats, weekBars(stats)));
+  useEffect(() => {
+    const t = setTimeout(() => picture().catch(() => { card.current = null; }), 600);
+    return () => clearTimeout(t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const name = `${stats.login}-github-unwrapped.png`;
+  const url = `${SITE_URL}/u/${stats.login}`;
+  const text = `GitHub says I am ${stats.type.title}. What are you?`;
+  const phone = () => matchMedia("(pointer: coarse)").matches;
 
   const saveImage = async () => {
     setSave("Making it");
     try {
-      const blob = await makeImage(stats, weekBars(stats));
-      const file = new File([blob], `${stats.login}-github-unwrapped.png`, { type: "image/png" });
-      if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+      const blob = await picture();
+      const file = new File([blob], name, { type: "image/png" });
+      if (phone() && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: "GitHub Unwrapped" }).catch(() => {});
       } else {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = file.name;
+        a.download = name;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       }
@@ -79,8 +94,34 @@ function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
     }
   };
 
-  const url = `${SITE_URL}/u/${stats.login}`;
-  const text = `GitHub says I am ${stats.type.title}. What are you?`;
+  /*
+   * X and LinkedIn do not let a link attach a picture to a post. So: on a phone,
+   * hand the card, the words and the link to the share sheet. On a computer, put
+   * the card on the clipboard and open the post box, ready for a paste.
+   */
+  const post = (e: React.MouseEvent, set: (s: string) => void, back: string) => {
+    if (phone() && navigator.share) {
+      e.preventDefault();
+      picture().then((blob) => {
+        const file = new File([blob], name, { type: "image/png" });
+        const withCard = navigator.canShare?.({ files: [file] });
+        return navigator.share(withCard ? { files: [file], text: `${text} ${url}` } : { text, url });
+      }).catch(() => {});
+      return;
+    }
+    // Copy first, while this page still has focus, then open the post box.
+    e.preventDefault();
+    const href = (e.currentTarget as HTMLAnchorElement).href;
+    const open = () => {
+      const w = window.open(href, "_blank");
+      if (w) w.opener = null; else location.href = href;
+    };
+    picture()
+      .then((blob) => navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]))
+      .then(() => flash(set, "Paste the card", back, 8000), () => {})
+      .then(open);
+  };
+
   const copy = () => navigator.clipboard.writeText(url).then(() => flash(setLink, "Copied", "Copy link"), () => flash(setLink, "Copy failed", "Copy link"));
 
   return (
@@ -90,8 +131,8 @@ function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
         <button type="button" onClick={copy}>{link}</button>
       </div>
       <div className="actions more late" data-a="">
-        <a href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer">Post on X</a>
-        <a href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer">LinkedIn</a>
+        <a href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer" onClick={(e) => post(e, setX, "Post on X")}>{x}</a>
+        <a href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer" onClick={(e) => post(e, setLi, "LinkedIn")}>{li}</a>
         <button type="button" onClick={onClose}>Try another</button>
       </div>
     </>

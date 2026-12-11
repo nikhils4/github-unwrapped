@@ -61,27 +61,31 @@ function Pulse({ onPick }: { onPick: Pick }) {
     return () => run.stop();
   }, [seen, data]);
 
+  const busyEnough = (data?.count ?? 0) >= 25;
+
   return (
     <section className="band pulse" aria-labelledby="pulse-h">
       <motion.div className="pulse-text" {...reveal}>
         <p className="kicker"><i className="live" /> Live</p>
         <h2 id="pulse-h">Unwrapped around the world.</h2>
-        <p className="count"><span ref={number}>0</span> stories opened so far</p>
+        {/* Early on there is no crowd to show off. Say so, and never pad the numbers. */}
+        <p className="count" hidden={!busyEnough}><span ref={number}>0</span> stories opened so far</p>
+        {!busyEnough && <p className="count">Just launched. Be one of the first dots on the globe.</p>}
 
-        <h3>Latest unwrapped</h3>
-        {data?.recent.length ? (
-          <div className="faces">
-            {data.recent.slice(0, 16).map((login) => (
-              <motion.span key={login} layout initial={{ scale: 0 }} animate={{ scale: 1 }} whileHover={{ scale: 1.18, y: -4 }}>
-                <Person login={login} onPick={onPick} title={`@${login}`}><img src={face(login)} alt={`@${login}`} loading="lazy" /></Person>
-              </motion.span>
-            ))}
-          </div>
-        ) : (
-          <p className="quiet">No one yet. Be the first.</p>
+        {!!data?.recent.length && (
+          <>
+            <h3>Latest unwrapped</h3>
+            <div className="faces">
+              {data.recent.slice(0, 16).map((login) => (
+                <motion.span key={login} layout initial={{ scale: 0 }} animate={{ scale: 1 }} whileHover={{ scale: 1.18, y: -4 }}>
+                  <Person login={login} onPick={onPick} title={`@${login}`}><img src={face(login)} alt={`@${login}`} loading="lazy" /></Person>
+                </motion.span>
+              ))}
+            </div>
+          </>
         )}
 
-        {!!data?.countries.length && (
+        {busyEnough && !!data?.countries.length && (
           <>
             <h3>Where from</h3>
             <ul className="places">

@@ -17,13 +17,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const s = r.stats;
   const facts = summaryTiles(s).slice(1).map(([v, l]) => `${v} ${l.toLowerCase()}`).join(", ");
   const title = `@${s.login} is ${s.type.title} · GitHub Unwrapped`;
+  const card = `/u/${s.login.toLowerCase()}/card`;
   const description = `${s.name}'s GitHub Wrapped: ${facts}. ${s.type.line} See the full story, then get yours.`;
   return {
     title,
     description,
     alternates: { canonical: `/u/${s.login.toLowerCase()}` },
-    openGraph: { title, description, url: `/u/${s.login.toLowerCase()}`, type: "profile", siteName: "GitHub Unwrapped" },
-    twitter: { card: "summary_large_image", title, description },
+    openGraph: { title, description, url: `/u/${s.login.toLowerCase()}`, type: "profile", siteName: "GitHub Unwrapped", images: [{ url: card, width: 1200, height: 630, alt: title }] },
+    twitter: { card: "summary_large_image", title, description, images: [card] },
   };
 }
 

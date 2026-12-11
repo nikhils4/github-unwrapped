@@ -17,6 +17,8 @@ function note(login: string) {
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
   } catch {}
+  // Draw their link preview now, so it is ready by the time they share.
+  fetch(`/u/${login.toLowerCase()}/card`, { priority: "low" } as RequestInit).catch(() => {});
   fetch("/api/pulse", { method: "POST", body: JSON.stringify({ login }), headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
 }
 
