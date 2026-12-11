@@ -15,8 +15,14 @@ export interface Pulse {
   /** Rough [lat, lng] of recent visitors, newest first. */
   points: [number, number][];
   countries: Record<string, { name: string; n: number }>;
+  /** Stories per whole-degree square, all time. Key is "lat,lng". */
+  cells?: Record<string, number>;
+  /** Stories per ten minutes, for the last day. Key is the time divided by ten minutes. */
+  ticks?: Record<string, number>;
 }
 
+const TICK = 6e5;
+const MAX_CELLS = 1500;
 const EMPTY: Pulse = { count: 0, recent: [], points: [], countries: {} };
 let local: Pulse = EMPTY; // used when there is no blob store, e.g. on a laptop
 
@@ -73,7 +79,18 @@ export async function record(login: string, geo: Geo) {
   if (p.recent.some((r) => r.login.toLowerCase() === login.toLowerCase() && now - r.at < 6e5)) return;
   p.count++;
   p.recent = [{ login, at: now }, ...p.recent.filter((r) => r.login.toLowerCase() !== login.toLowerCase())].slice(0, 24);
-  if (geo.lat != null && geo.lng != null) p.points = [[Math.round(geo.lat), Math.round(geo.lng)] as [number, number], ...p.points].slice(0, 80);
+  // Older states have no squares yet: start them from the dots that were kept.
+  if (!p.cells) { p.cells = {}; for (const [la, ln] of p.points) p.cells[`${la},${ln}`] = (p.cells[`${la},${ln}`] || 0) + 1; }
+  if (geo.lat != null && geo.lng != null) {
+    const at: [number, number] = [Math.round(geo.lat), Math.round(geo.lng)];
+    p.points = [at, ...p.points].slice(0, 80);
+    const key = at.join(",");
+    if (key in p.cells || Object.keys(p.cells).length < MAX_CELLS) p.cells[key] = (p.cells[key] || 0) + 1;
+  }
+  const tick = Math.floor(now / TICK);
+  const ticks: Record<string, number> = { ...p.ticks, [tick]: (p.ticks?.[tick] || 0) + 1 };
+  for (const k of Object.keys(ticks)) if (Number(k) <= tick - 144) delete ticks[k];
+  p.ticks = ticks;
   if (geo.code) {
     const c = p.countries[geo.code] || { name: geo.name || geo.code, n: 0 };
     p.countries[geo.code] = { name: geo.name || c.name, n: c.n + 1 };
@@ -83,9 +100,20 @@ export async function record(login: string, geo: Geo) {
 
 export async function snapshot() {
   const p = await read();
+  const tick = Math.floor(Date.now() / TICK);
+  const at = (back: number) => p.ticks?.[tick - back] || 0;
+  let hour = 0, day = 0;
+  for (let i = 0; i < 144; i++) { if (i < 6) hour += at(i); day += at(i); }
   return {
     count: p.count,
-    points: p.points,
-    countries: Object.entries(p.countries).map(([code, c]) => ({ code, ...c })).sort((a, b) => b.n - a.n).slice(0, 6),
+    /** The newest dots, newest first. */
+    points: p.points.slice(0, 12),
+    /** Every square that has had a story: [lat, lng, how many]. */
+    cells: Object.entries(p.cells || {}).map(([k, n]) => [...k.split(",").map(Number), n] as [number, number, number]),
+    countries: Object.entries(p.countries).map(([code, c]) => ({ code, ...c })).sort((a, b) => b.n - a.n),
+    hour,
+    day,
+    /** Stories per hour for the last 24 hours, oldest first. */
+    hours: Array.from({ length: 24 }, (_, h) => { let n = 0; for (let i = 0; i < 6; i++) n += at((23 - h) * 6 + i); return n; }),
   };
 }

@@ -6,6 +6,8 @@ import Field, { type FieldHandle } from "./Field";
 import Sections from "./Sections";
 import { BACKERS, BackerLogo } from "@/lib/logos";
 import { REPO_URL } from "@/lib/site";
+import { nf } from "@/lib/format";
+import { usePulse } from "@/lib/usePulse";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 
@@ -76,6 +78,19 @@ function Backers() {
         </a>
       </div>
     </div>
+  );
+}
+
+/* How many stories have been opened, right at the top. Tapping it goes to the globe. */
+function LiveNow() {
+  const data = usePulse();
+  if (!data || data.count < 10) return <p className="now" aria-hidden="true" />;
+  return (
+    <motion.a className="now" href="#live" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }} onPointerDown={(e) => e.stopPropagation()}>
+      <i className="live" />
+      <b>{nf(data.count)}</b> stories unwrapped
+      <span> in {data.countries.length} countries</span>
+    </motion.a>
   );
 }
 
@@ -248,6 +263,7 @@ export default function Home({ onSubmit, busy, error, initial }: {
 
       <div className="home-grid">
         <div className="home-inner">
+          <LiveNow />
           <motion.h1 variants={title} aria-label="GitHub, unwrapped.">
             <Letters text="GitHub," />
             <br />

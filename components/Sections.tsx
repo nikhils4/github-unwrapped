@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { animate, motion, useInView } from "motion/react";
-import Globe from "./Globe";
+import Globe, { type Dot } from "./Globe";
+import { CENTROIDS } from "@/lib/centroids";
+import { usePulse } from "@/lib/usePulse";
 import { CARDS, FAQ, FEATURED } from "@/lib/faq";
 import { nf } from "@/lib/format";
 import { BACKERS, BackerLogo } from "@/lib/logos";
 import { AUTHOR, AUTHOR_URL, REPO_URL } from "@/lib/site";
 
-interface PulseData { count: number; points: [number, number][]; countries: { code: string; name: string; n: number }[] }
 
 const reveal = {
   initial: { opacity: 0, y: 40 },
@@ -41,47 +42,99 @@ function Person({ login, onPick, children, ...rest }: { login: string; onPick: P
   );
 }
 
-/** The live part: a globe of where stories were opened, a running count, and the top countries. No names. */
-function Pulse() {
-  const [data, setData] = useState<PulseData | null>(null);
-  const number = useRef<HTMLSpanElement>(null);
-  const seen = useInView(number, { once: true });
-
+/** A number that counts up to its value the first time it is seen, and on from there when it changes. */
+function Count({ to }: { to: number }) {
+  const el = useRef<HTMLSpanElement>(null);
+  const seen = useInView(el, { once: true });
   useEffect(() => {
-    let alive = true;
-    const pull = () => fetch("/api/pulse").then((r) => (r.ok ? r.json() : null)).then((d) => alive && d && setData(d)).catch(() => {});
-    pull();
-    const t = setInterval(pull, 30000);
-    return () => { alive = false; clearInterval(t); };
-  }, []);
-
-  useEffect(() => {
-    if (!seen || !data || !number.current) return;
-    const el = number.current;
-    const run = animate(Number(el.dataset.shown || 0), data.count, { duration: 1.4, ease: "circOut", onUpdate: (v) => { el.textContent = nf(v); el.dataset.shown = String(Math.round(v)); } });
+    const node = el.current;
+    if (!seen || !node) return;
+    const run = animate(Number(node.dataset.shown || 0), to, { duration: 1.4, ease: "circOut", onUpdate: (v) => { node.textContent = nf(v); node.dataset.shown = String(Math.round(v)); } });
     return () => run.stop();
-  }, [seen, data]);
+  }, [seen, to]);
+  return <span ref={el}>0</span>;
+}
+
+const LIME: [number, number, number] = [0.78, 1, 0.24];
+const VIOLET: [number, number, number] = [0.56, 0.44, 1];
+const PINK: [number, number, number] = [1, 0.48, 0.85];
+
+/** The live part: a globe of where stories were opened, running counts, and every country. No names. */
+function Pulse() {
+  const data = usePulse();
+  const [all, setAll] = useState(false);
+  const [flat, setFlat] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [focus, setFocus] = useState<[number, number] | null>(null);
+
+  // Violet: a country, sized by its total. Lime: a spot about 100 km across. Pink: the newest few.
+  const dots = useMemo<Dot[]>(() => {
+    if (!data) return [];
+    const out: Dot[] = [];
+    for (const c of data.countries) {
+      const at = CENTROIDS[c.code];
+      if (at) out.push({ location: at, size: 0.035 + Math.min(0.09, 0.0045 * Math.sqrt(c.n)), color: VIOLET });
+    }
+    for (const [lat, lng, n] of data.cells) out.push({ location: [lat, lng], size: 0.02 + Math.min(0.045, 0.009 * Math.sqrt(n)), color: LIME });
+    data.points.slice(0, 5).forEach((location, i) => out.push({ location, size: 0.05 - i * 0.004, color: PINK }));
+    return out;
+  }, [data]);
+
+  const top = data?.countries[0]?.n || 1;
+  const shown = all ? data?.countries : data?.countries.slice(0, 6);
+  const peak = Math.max(1, ...(data?.hours || []));
+  const charted = (data?.hours || []).filter(Boolean).length >= 3;
 
   return (
-    <section className="band pulse" aria-labelledby="pulse-h">
+    <section className="band pulse" id="live" aria-labelledby="pulse-h">
       <motion.div className="pulse-text" {...reveal}>
         <p className="kicker"><i className="live" /> Live</p>
         <h2 id="pulse-h">Unwrapped around the world.</h2>
-        <p className="count" hidden={!data?.count}><span ref={number}>0</span> {data?.count === 1 ? "story" : "stories"} opened so far</p>
         {data && !data.count && <p className="count">Just launched. Be the first dot on the globe.</p>}
 
-        {!!data?.countries.length && (
+        {!!data?.count && (
+          <dl className="tally">
+            <div><dt>Stories</dt><dd><Count to={data.count} /></dd></div>
+            <div><dt>Countries</dt><dd><Count to={data.countries.length} /></dd></div>
+            {data.hour > 0 && <div><dt>Last hour</dt><dd><Count to={data.hour} /></dd></div>}
+          </dl>
+        )}
+
+        {charted && (
+          <div className="hours" role="img" aria-label={`Stories per hour over the last day. ${nf(data!.day)} in total.`}>
+            {data!.hours.map((n, i) => <i key={i} style={{ height: `${Math.max(4, (n / peak) * 100)}%` }} data-now={i === 23 || undefined} />)}
+            <span>Last 24 hours</span>
+          </div>
+        )}
+
+        {!!shown?.length && (
           <>
             <h3>Where from</h3>
-            <ul className="places">
-              {data.countries.map((c) => <li key={c.code}><span>{flag(c.code)} {c.name}</span><b>{nf(c.n)}</b></li>)}
+            <ul className="places" data-all={all || undefined}>
+              {shown.map((c) => (
+                <li key={c.code}>
+                  <button type="button" aria-pressed={picked === c.code} disabled={!CENTROIDS[c.code]} onClick={() => { setPicked(c.code); setFocus([...CENTROIDS[c.code]]); }}>
+                    <i style={{ width: `${Math.max(1.5, (c.n / top) * 100)}%` }} />
+                    <span>{flag(c.code)} {c.name}</span>
+                    <b>{nf(c.n)}</b>
+                  </button>
+                </li>
+              ))}
             </ul>
+            {data!.countries.length > 6 && (
+              <button type="button" className="more" onClick={() => setAll(!all)}>{all ? "Show top 6" : `Show all ${data!.countries.length} countries`}</button>
+            )}
           </>
         )}
       </motion.div>
       <motion.div className="globe-wrap" initial={{ opacity: 0, scale: 0.85 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 1.1, ease: [0.2, 0.8, 0.2, 1] }}>
-        <Globe points={data?.points ?? []} />
-        <p className="quiet">Each dot is a story opened nearby. Drag to spin.</p>
+        <div className="views" role="group" aria-label="View">
+          <button type="button" aria-pressed={!flat} onClick={() => setFlat(false)}>Globe</button>
+          <button type="button" aria-pressed={flat} onClick={() => setFlat(true)}>Map</button>
+        </div>
+        <Globe dots={dots} focus={focus} flat={flat} />
+        <p className="key"><span><i style={{ background: "#8f70ff" }} /> Country</span><span><i style={{ background: "var(--lime)" }} /> Area</span><span><i style={{ background: "#ff7ad9" }} /> Just now</span></p>
+        <p className="quiet">Drag to spin. Tap a country to find it.</p>
       </motion.div>
     </section>
   );
