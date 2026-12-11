@@ -78,7 +78,8 @@ async function events(token: string, login: string) {
   for (let page = 1; page <= 3; page++) {
     const batch = await rest(token, `/users/${login}/events/public?per_page=100&page=${page}`).catch(() => []);
     all = all.concat(batch);
-    if (batch.length < 100) break;
+    // GitHub hides some events, so a page can come back short and still have more behind it.
+    if (!batch.length) break;
   }
   return all.map((e) => ({ type: e.type, at: e.created_at, repo: e.repo?.name }));
 }

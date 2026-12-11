@@ -96,7 +96,7 @@ export async function load(login: string): Promise<Raw> {
     for (let p = 1; p <= 3; p++) {
       const e = await gh(`/users/${usr.login}/events/public?per_page=100&page=${p}`).catch(() => []);
       all = all.concat(e);
-      if (e.length < 100) break;
+      if (!e.length) break;
     }
     return all;
   })();

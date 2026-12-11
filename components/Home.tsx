@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useSpring, type Variants } from "motion/react";
 import Field, { type FieldHandle } from "./Field";
-import { REPO_URL } from "@/lib/site";
+import { AUTHOR, AUTHOR_URL, REPO_URL } from "@/lib/site";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 
@@ -18,7 +18,7 @@ const letter: Variants = {
   show: { opacity: 1, y: 0, rotate: 0, filter: "blur(0px)", transition: { type: "spring", bounce: 0.42, duration: 1.1 } },
 };
 
-const SAMPLES = ["torvalds", "sindresorhus", "gaearon"];
+const SAMPLES = ["torvalds", "sindresorhus"];
 const LOADING = ["Finding the profile", "Counting stars", "Reading the clock on every push", "Digging through old repos", "Almost there"];
 const TICKER = [
   ["User", "#1,024,025"], ["", "271 floppy disks"], ["Peak hour", "1 AM"], ["", "104 day streak"], ["", "49 quiet repos"],
@@ -180,20 +180,22 @@ export default function Home({ onSubmit, busy, error, initial }: {
       <div className="home-blobs" aria-hidden="true"><i /><i /><i /></div>
       <Field ref={field} className="field" />
 
-      <motion.a
-        className="star"
-        href={REPO_URL}
-        target="_blank"
-        rel="noreferrer"
-        initial={{ opacity: 0, y: -20 }}
+      <motion.header
+        className="top"
+        initial={{ opacity: 0, y: -24 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.9, duration: 0.7, ease: EASE }}
-        whileHover={{ scale: 1.06 }}
-        whileTap={{ scale: 0.95 }}
+        transition={{ delay: 0.8, duration: 0.7, ease: EASE }}
         onPointerDown={(e) => e.stopPropagation()}
       >
-        <span aria-hidden="true">★</span> Star on GitHub
-      </motion.a>
+        <a className="by" href={AUTHOR_URL} target="_blank" rel="noreferrer">
+          <img src={`${AUTHOR_URL}.png?size=64`} alt="" />
+          <span>Made by <b>{AUTHOR}</b></span>
+        </a>
+        <motion.a className="star" href={REPO_URL} target="_blank" rel="noreferrer" whileHover={{ scale: 1.06, y: -2 }} whileTap={{ scale: 0.95 }}>
+          <motion.span aria-hidden="true" animate={{ rotate: [0, 0, 72, 72], scale: [1, 1.35, 1.35, 1] }} transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 2.6, ease: "easeInOut" }}>★</motion.span>
+          Star on GitHub
+        </motion.a>
+      </motion.header>
 
       <div className="home-grid">
         <div className="home-inner">

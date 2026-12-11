@@ -3,7 +3,7 @@
 import { cloneElement, isValidElement, useState, type ReactElement, type ReactNode } from "react";
 import { DAY, compact, fit, fmtDate, hourLabel, nf, parseDay, plural, u } from "@/lib/format";
 import { makeImage } from "@/lib/shareImage";
-import { REPO_URL } from "@/lib/site";
+import { AUTHOR, AUTHOR_URL, REPO_URL } from "@/lib/site";
 import { summaryTiles, type Stats } from "@/lib/stats";
 
 export interface SlideDef {
@@ -80,16 +80,11 @@ function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
   };
 
   return (
-    <>
     <div className="actions late" data-a="">
       <button type="button" className="primary" onClick={saveImage}>{save}</button>
       <button type="button" onClick={() => navigator.clipboard.writeText(location.href).then(() => flash(setLink, "Copied", "Copy link"), () => flash(setLink, "Copy failed", "Copy link"))}>{link}</button>
       <button type="button" onClick={onClose}>Try another</button>
     </div>
-    <a className="star-line late" data-a="" href={REPO_URL} target="_blank" rel="noreferrer">
-      <span aria-hidden="true">★</span> Liked it? Star the project on GitHub
-    </a>
-    </>
   );
 }
 
@@ -354,9 +349,15 @@ export function buildSlides(s: Stats, onClose: () => void): SlideDef[] {
       <p className="p" data-a="" style={{ marginTop: 0 }}>{s.type.line}</p>
       <Actions stats={s} onClose={onClose} />
     </>,
-    b: <div className="grid">
-      {summaryTiles(s).map(([v, l]) => <div className="chip" data-a="" key={l}><b style={fit(v, 5.6, 30, 0.58)}>{v}</b><span>{l}</span></div>)}
-    </div>,
+    b: <>
+      <div className="grid">
+        {summaryTiles(s).map(([v, l]) => <div className="chip" data-a="" key={l}><b style={fit(v, 5.6, 30, 0.58)}>{v}</b><span>{l}</span></div>)}
+      </div>
+      <a className="star-btn" data-a="" href={REPO_URL} target="_blank" rel="noreferrer">
+        <span aria-hidden="true">★</span> Liked it? Star it on GitHub
+      </a>
+      <a className="by-line" data-a="" href={AUTHOR_URL} target="_blank" rel="noreferrer">Made by <b>@{AUTHOR}</b></a>
+    </>,
   });
 
   return S;
