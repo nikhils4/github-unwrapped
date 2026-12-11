@@ -4,6 +4,8 @@ Type any GitHub username. Get the story of their public code as ten animated car
 
 No login. Public data only. Everything is fetched in the visitor's browser.
 
+Live at https://github-unwrapped.netlify.app
+
 Built with Next.js, React and [Motion](https://motion.dev).
 
 ## Run it
@@ -40,9 +42,17 @@ Open http://localhost:3000, or link straight to a profile with `?u=username`.
 
 ## Where the data comes from
 
-- `api.github.com` for the profile, repos, and recent public activity
-- `github-contributions-api.jogruber.de` for the contribution calendar
+- GitHub's API for the profile, repos, contribution calendar and recent public activity
 
-GitHub allows 60 anonymous requests an hour per network. One profile uses about six, so that is roughly eight to ten lookups an hour. Results are cached for the browser session.
+Lookups go through the site's own server route, `/api/profile/:login`, which uses a GitHub token (5,000 requests an hour) and is cached for an hour per profile.
+
+Set the token as `GITHUB_TOKEN`. It needs no permissions at all: a fine-grained token with "Public repositories (read-only)" is enough.
+
+```
+netlify env:set GITHUB_TOKEN <token>
+netlify deploy --build --prod
+```
+
+Without a token, or if GitHub pushes back, the page falls back to calling GitHub from the visitor's browser. That path allows 60 requests an hour per network, about eight to ten profiles, and reads the calendar from `github-contributions-api.jogruber.de`.
 
 Clock times use the time zone of the device viewing the page.
