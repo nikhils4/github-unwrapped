@@ -91,7 +91,8 @@ Off unless the variable is set on the host.
 | Variable | What it turns on |
 | --- | --- |
 | `NEXT_PUBLIC_POSTHOG_KEY` | Visitor counts with PostHog (`NEXT_PUBLIC_POSTHOG_HOST` if not US cloud) |
-| `NEXT_PUBLIC_SENTRY_DSN` | Error reports with Sentry |
+| `NEXT_PUBLIC_SENTRY_DSN` | Error reports, tracing and session replay with Sentry |
+| `SENTRY_AUTH_TOKEN` | Build only: uploads source maps so production stack traces are readable. Keep it secret |
 
 ## Powered by
 

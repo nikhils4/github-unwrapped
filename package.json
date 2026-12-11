@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.13",
-    "@sentry/browser": "^11.26.0",
+    "@sentry/nextjs": "^11.26.0",
     "cobe": "^2.2.0",
     "motion": "^15.0.2",
     "next": "^16.5.1",
