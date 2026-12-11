@@ -106,9 +106,11 @@ Off unless the variable is set on the host.
 | `NEXT_PUBLIC_SENTRY_DSN` | Error reports, tracing and session replay with Sentry |
 | `SENTRY_AUTH_TOKEN` | Build only: uploads source maps so production stack traces are readable. Keep it secret |
 
-## Powered by
+## Backed by
 
 This site is powered by [Netlify](https://www.netlify.com).
+
+Error monitoring is supported by [Sentry](https://sentry.io), through their sponsored plan for open source.
 
 ## Contributing
 
