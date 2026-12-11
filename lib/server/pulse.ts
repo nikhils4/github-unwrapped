@@ -10,7 +10,7 @@ import { getStore } from "@netlify/blobs";
 
 export interface Pulse {
   count: number;
-  /** Recently unwrapped usernames, kept only so a repeat within ten minutes is not counted twice. Never sent out. */
+  /** Recently unwrapped usernames, kept only so a repeat within two minutes is not counted twice. Never sent out. */
   recent: { login: string; at: number }[];
   /** Rough [lat, lng] of recent visitors, newest first. */
   points: [number, number][];
@@ -75,8 +75,8 @@ function safeAtob(s: string) {
 export async function record(login: string, geo: Geo) {
   const p = structuredClone(await read());
   const now = Date.now();
-  // The same profile opened again within ten minutes is one story, not two.
-  if (p.recent.some((r) => r.login.toLowerCase() === login.toLowerCase() && now - r.at < 6e5)) return;
+  // The same profile opened again within two minutes is one story, not two.
+  if (p.recent.some((r) => r.login.toLowerCase() === login.toLowerCase() && now - r.at < 12e4)) return;
   p.count++;
   p.recent = [{ login, at: now }, ...p.recent.filter((r) => r.login.toLowerCase() !== login.toLowerCase())].slice(0, 24);
   // Older states have no squares yet: start them from the dots that were kept.
