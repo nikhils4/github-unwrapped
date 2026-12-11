@@ -48,6 +48,16 @@ export interface Stats {
     weekday: string;
     weekendPct: number;
   } | null;
+  /**
+   * Work outside their own profile in the last year. `org` is the organisation they belong to
+   * and built the most in. `top` lists those repos first, then everything else by stars.
+   */
+  beyond: {
+    total: number;
+    org: { login: string; n: number; stars: number } | null;
+    others: number;
+    top: { owner: string; name: string; stars: number }[];
+  } | null;
   type: { title: string; line: string };
   /** Their account number, used as the card's edition number. */
   edition: string;
@@ -150,6 +160,25 @@ export function compute(d: Raw): Stats {
     }
   }
 
+  // Work under organisations and other people's repos.
+  let beyond: Stats["beyond"] = null;
+  if (d.beyond && d.beyond.repos.length) {
+    const theirs = d.beyond.repos.filter((r) => r.member);
+    const byOrg = new Map<string, { login: string; n: number; stars: number }>();
+    for (const r of theirs) {
+      const o = byOrg.get(r.owner) || { login: r.owner, n: 0, stars: 0 };
+      byOrg.set(r.owner, { login: r.owner, n: o.n + 1, stars: o.stars + r.stars });
+    }
+    const org = [...byOrg.values()].sort((a, b) => b.n - a.n || b.stars - a.stars)[0] || null;
+    const rank = (r: { owner: string; stars: number }) => (org && r.owner === org.login ? 1e12 : 0) + r.stars;
+    beyond = {
+      total: Math.max(d.beyond.total, d.beyond.repos.length),
+      org,
+      others: Math.max(d.beyond.total, d.beyond.repos.length) - (org?.n || 0),
+      top: [...d.beyond.repos].sort((a, b) => rank(b) - rank(a)).slice(0, 5).map(({ owner, name, stars }) => ({ owner, name, stars })),
+    };
+  }
+
   const s: Omit<Stats, "type" | "edition" | "hue"> = {
     login: usr.login,
     name: usr.name || usr.login,
@@ -187,6 +216,7 @@ export function compute(d: Raw): Stats {
     eventCount: d.events.length,
     hotRepo: hot ? { name: hot[0].split("/").pop() as string, n: hot[1] } : null,
     year,
+    beyond,
   };
   return { ...s, type: archetype(s), edition: "No. " + nf(usr.id), hue: Math.round((usr.id * 137.508) % 360) };
 }

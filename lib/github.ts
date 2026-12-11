@@ -24,6 +24,11 @@ export interface Raw {
   days: [string, number, number][] | null;
   latestId: number | null;
   partial: boolean;
+  /**
+   * Public repos they do not own but put work into over the last year, most of it under organisations.
+   * `member` marks an organisation they publicly belong to. Missing when only the browser fallback ran.
+   */
+  beyond?: { total: number; repos: { owner: string; name: string; stars: number; member: boolean }[] } | null;
 }
 
 /** An error whose message is safe to show to the visitor. */

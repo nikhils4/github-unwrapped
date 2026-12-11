@@ -53,6 +53,46 @@ async function graphql(token: string, variables: Record<string, unknown>) {
   return body.data.user;
 }
 
+const BEYOND = `
+query ($login: String!) {
+  user(login: $login) {
+    organizations(first: 50) { nodes { login } }
+    repositoriesContributedTo(first: 100, includeUserRepositories: false, privacy: PUBLIC, contributionTypes: [COMMIT, PULL_REQUEST, REPOSITORY]) {
+      totalCount
+      nodes { name isFork stargazerCount owner { login } }
+    }
+  }
+}`;
+
+/** Repos outside their own profile that they worked on in the last year. Never holds the story up: null if GitHub says no. */
+async function beyond(token: string, login: string): Promise<Raw["beyond"]> {
+  try {
+    const r = await fetch("https://api.github.com/graphql", {
+      method: "POST",
+      headers: { ...headers(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ query: BEYOND, variables: { login } }),
+      signal: AbortSignal.timeout(5000),
+    });
+    const user = r.ok ? (await r.json()).data?.user : null;
+    const to = user?.repositoriesContributedTo;
+    if (!to) return null;
+    const orgs = new Set<string>((user.organizations?.nodes || []).map((o: { login: string }) => o.login.toLowerCase()));
+    return {
+      total: to.totalCount,
+      repos: to.nodes
+        .filter((n: { isFork: boolean } | null) => n && !n.isFork)
+        .map((n: { name: string; stargazerCount: number; owner: { login: string } }) => ({
+          owner: n.owner.login,
+          name: n.name,
+          stars: n.stargazerCount,
+          member: orgs.has(n.owner.login.toLowerCase()),
+        })),
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function rest(token: string, path: string) {
   const r = await fetch("https://api.github.com" + path, { headers: headers(token) });
   if (!r.ok) throw new Error(`rest ${r.status} ${path}`);
@@ -157,10 +197,11 @@ async function loadProfile(token: string, login: string): Promise<Raw> {
     throw r.status === 404 ? new NotFound() : new NotAUser();
   }
 
-  const [recent, latestId, shown, more] = await Promise.all([
+  const [recent, latestId, shown, elsewhere, more] = await Promise.all([
     events(token, first.login),
     latestUserId(token),
     publicCalendar(first.login),
+    beyond(token, first.login),
     (async () => {
       const nodes = [];
       let page = first.repositories.pageInfo;
@@ -207,5 +248,6 @@ async function loadProfile(token: string, login: string): Promise<Raw> {
     days,
     latestId,
     partial: first.repositories.totalCount > 300,
+    beyond: elsewhere,
   };
 }

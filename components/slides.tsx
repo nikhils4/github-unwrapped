@@ -456,6 +456,35 @@ export function buildSlides(s: Stats, onClose: () => void): SlideDef[] {
     });
   }
 
+  // 8b. Beyond their own profile: organisations and other people's repos
+  if (s.beyond && (s.beyond.org || s.beyond.total >= 2)) {
+    const b = s.beyond;
+    S.push({
+      theme: "teal",
+      a: b.org ? <>
+        <p className="k" data-a="">Beyond your profile</p>
+        <H sm>You also build at</H>
+        <div className="big wrap" data-a="wipe" style={fit(b.org.login, 17, 84, 0.58)}>{b.org.login}</div>
+        <p className="p" data-a=""><b>{nf(b.org.n)}</b> {plural(b.org.n, "repo")} there in the last year{b.org.stars > 0 ? <>, holding <b>{nf(b.org.stars)}</b> {plural(b.org.stars, "star")}</> : null}.</p>
+        {b.others > 0 && <p className="p" data-a="">Plus {nf(b.others)} more {plural(b.others, "repo")} outside your profile.</p>}
+      </> : <>
+        <p className="k" data-a="">Beyond your profile</p>
+        <div className="big" data-a="wipe" style={fit(nf(b.total), 30, 84)}><Count n={b.total} /></div>
+        <H sm>repos you do not own got your work in the last year.</H>
+      </>,
+      b: <>
+        <p className="k" data-a="">Where</p>
+        <div className="rows">
+          {b.top.map((r) => (
+            <div className="row" data-a="" key={r.owner + "/" + r.name}>
+              <span>{r.owner}/{r.name}</span><em>{compact(r.stars)} ★</em>
+            </div>
+          ))}
+        </div>
+      </>,
+    });
+  }
+
   // 9. Odd facts
   const odd: [string, string][] = [];
   if (s.favWord) odd.push([`“${s.favWord.word}”`, `Your favourite word. It is in ${s.favWord.n} of your repo names.`]);
