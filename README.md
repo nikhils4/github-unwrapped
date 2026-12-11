@@ -84,6 +84,18 @@ netlify deploy --build --prod
 | `lib/github.ts` | Browser loading and fallback |
 | `lib/shareImage.ts` | The saved image |
 
+## README badge
+
+Put your coder name on your GitHub profile. Swap in your username:
+
+```md
+[![My GitHub Unwrapped](https://github-unwrapped.netlify.app/u/YOUR_USERNAME/badge)](https://github-unwrapped.netlify.app/u/YOUR_USERNAME)
+```
+
+[![My GitHub Unwrapped](https://github-unwrapped.netlify.app/u/nikhils4/badge)](https://github-unwrapped.netlify.app/u/nikhils4)
+
+The last card of every story has a button that copies this line for you.
+
 ## Optional services
 
 Off unless the variable is set on the host.

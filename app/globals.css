@@ -463,6 +463,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .star-btn span { color: #e0a400; font-size: calc(4.4 * var(--u)); }
 .by-line { display: block; margin-top: calc(3 * var(--u)); text-align: center; font-family: var(--mono); font-size: calc(2.7 * var(--u)); letter-spacing: .06em; color: var(--fg); opacity: .6; text-decoration: none; }
 .by-line b { font-weight: 600; }
+button.by-line { width: 100%; padding: calc(1.5 * var(--u)) 0; opacity: .75; cursor: pointer; }
 .by-line:hover { text-decoration: underline; }
 /* On phones these two sit under the buttons, at the very bottom of the last card. */
 .col-b > .star-btn, .col-b > .by-line { order: 3; }

@@ -60,6 +60,7 @@ function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
   const [link, setLink] = useState("Copy link");
   const [x, setX] = useState("Post on X");
   const [li, setLi] = useState("LinkedIn");
+  const [badge, setBadge] = useState("README badge");
   const flash = (set: (s: string) => void, now: string, back: string, ms = 1800) => { set(now); setTimeout(() => set(back), ms); };
 
   // The card is drawn as soon as this screen shows, so sharing never has to wait for it.
@@ -127,6 +128,15 @@ function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
 
   const copy = () => navigator.clipboard.writeText(url).then(() => { track("link_copied"); flash(setLink, "Copied", "Copy link"); }, () => flash(setLink, "Copy failed", "Copy link"));
 
+  /* A line of markdown for a GitHub profile README. It shows their name and links back to their story. */
+  const copyBadge = () => {
+    const page = `${SITE_URL}/u/${stats.login.toLowerCase()}`;
+    navigator.clipboard.writeText(`[![My GitHub Unwrapped](${page}/badge)](${page})`).then(
+      () => { track("badge_copied"); flash(setBadge, "Copied", "README badge", 2500); },
+      () => flash(setBadge, "Copy failed", "README badge"),
+    );
+  };
+
   return (
     <>
       <div className="actions late" data-a="">
@@ -136,7 +146,7 @@ function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
       <div className="actions more late" data-a="">
         <a href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer" onClick={(e) => post(e, setX, "Post on X")}>{x}</a>
         <a href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer" onClick={(e) => post(e, setLi, "LinkedIn")}>{li}</a>
-        <button type="button" onClick={onClose}>Try another</button>
+        <button type="button" onClick={copyBadge}>{badge}</button>
       </div>
     </>
   );
@@ -442,6 +452,7 @@ export function buildSlides(s: Stats, onClose: () => void): SlideDef[] {
       <a className="star-btn late" data-a="" href={REPO_URL} target="_blank" rel="noreferrer">
         <span aria-hidden="true">★</span> Liked it? Star it on GitHub
       </a>
+      <button type="button" className="by-line late" data-a="" onClick={onClose}>Try another profile →</button>
     </>,
     b: <TradingCard s={s} avatar={avatar} />,
   });
