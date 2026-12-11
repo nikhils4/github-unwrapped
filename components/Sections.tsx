@@ -63,13 +63,15 @@ function Pulse() {
   const [picked, setPicked] = useState<string | null>(null);
   const [focus, setFocus] = useState<[number, number] | null>(null);
 
-  // One dot per country, bigger where more stories were opened.
+  // A dot for every area a story was opened from (about 100 km across), bigger where there were more.
+  // Stories from before areas were kept only have a country, so each country gets a dot too.
   const dots = useMemo<Dot[]>(() => {
     const out: Dot[] = [];
     for (const c of data?.countries || []) {
       const at = CENTROIDS[c.code];
-      if (at) out.push({ location: at, size: 0.035 + Math.min(0.09, 0.0045 * Math.sqrt(c.n)) });
+      if (at) out.push({ location: at, size: 0.026 + Math.min(0.05, 0.0028 * Math.sqrt(c.n)) });
     }
+    for (const [lat, lng, n] of data?.cells || []) out.push({ location: [lat, lng], size: 0.013 + Math.min(0.03, 0.006 * Math.sqrt(n)) });
     return out;
   }, [data]);
 
