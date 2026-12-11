@@ -137,16 +137,21 @@ function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
     );
   };
 
+  const xUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+  const liUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;
+
+  // Two things matter here: keep the card, and show it off. Everything else is a quiet link.
   return (
     <>
       <div className="actions late" data-a="">
         <button type="button" className="primary" onClick={saveImage}>{save}</button>
-        <button type="button" onClick={copy}>{link}</button>
+        <a href={xUrl} target="_blank" rel="noreferrer" onClick={(e) => post(e, setX, "Post on X")}>{x}</a>
       </div>
-      <div className="actions more late" data-a="">
-        <a href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer" onClick={(e) => post(e, setX, "Post on X")}>{x}</a>
-        <a href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer" onClick={(e) => post(e, setLi, "LinkedIn")}>{li}</a>
+      <div className="mini late" data-a="">
+        <button type="button" onClick={copy}>{link}</button>
+        <a href={liUrl} target="_blank" rel="noreferrer" onClick={(e) => post(e, setLi, "LinkedIn")}>{li}</a>
         <button type="button" onClick={copyBadge}>{badge}</button>
+        <button type="button" onClick={onClose}>Try another</button>
       </div>
     </>
   );
@@ -452,7 +457,6 @@ export function buildSlides(s: Stats, onClose: () => void): SlideDef[] {
       <a className="star-btn late" data-a="" href={REPO_URL} target="_blank" rel="noreferrer">
         <span aria-hidden="true">★</span> Liked it? Star it on GitHub
       </a>
-      <button type="button" className="by-line late" data-a="" onClick={onClose}>Try another profile →</button>
     </>,
     b: <TradingCard s={s} avatar={avatar} />,
   });

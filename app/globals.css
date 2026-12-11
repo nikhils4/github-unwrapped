@@ -616,3 +616,9 @@ button.by-line { width: 100%; padding: calc(1.5 * var(--u)) 0; opacity: .75; cur
 .backers svg { width: 34px; height: 34px; fill: var(--lime); flex: none; }
 .backers span { font-weight: 800; font-size: 20px; letter-spacing: -.02em; line-height: 1.1; }
 .backers em { display: block; font-style: normal; font-family: var(--mono); font-weight: 500; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; opacity: .55; margin-bottom: 4px; }
+
+/* Quiet links under the two main buttons on the last card. */
+.mini { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0; margin-top: calc(2.4 * var(--u)); }
+.mini > * { padding: calc(1.6 * var(--u)) calc(1.2 * var(--u)); font-family: var(--mono); font-size: calc(2.6 * var(--u)); letter-spacing: 0; color: var(--fg); opacity: .7; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--fg) 35%, transparent); text-underline-offset: calc(1 * var(--u)); white-space: nowrap; transition: opacity .2s; }
+.mini > *:hover { opacity: 1; }
+@media (min-aspect-ratio: 4/3) { .mini { justify-content: flex-start; gap: calc(2 * var(--u)); margin-left: calc(-1.2 * var(--u)); } }
