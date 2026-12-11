@@ -622,3 +622,8 @@ button.by-line { width: 100%; padding: calc(1.5 * var(--u)) 0; opacity: .75; cur
 .mini > * { padding: calc(1.6 * var(--u)) calc(1.2 * var(--u)); font-family: var(--mono); font-size: calc(2.6 * var(--u)); letter-spacing: 0; color: var(--fg); opacity: .7; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--fg) 35%, transparent); text-underline-offset: calc(1 * var(--u)); white-space: nowrap; transition: opacity .2s; }
 .mini > *:hover { opacity: 1; }
 @media (min-aspect-ratio: 4/3) { .mini { justify-content: flex-start; gap: calc(2 * var(--u)); margin-left: calc(-1.2 * var(--u)); } }
+
+/* The card copies itself when tapped. */
+.tc[role="button"] { cursor: copy; }
+.tc[role="button"]:active { scale: .985; }
+.tc-copy { color: var(--c); opacity: 1; }

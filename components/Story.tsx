@@ -220,7 +220,7 @@ export default function Story({ stats, origin, onClose }: { stats: Stats; origin
         data-theme={theme}
         data-pos={i === 0 ? "first" : i === slides.length - 1 ? "last" : ""}
         onPointerDown={(e) => {
-          if ((e.target as HTMLElement).closest("button, a")) return;
+          if ((e.target as HTMLElement).closest("button, a, [role=button]")) return;
           down.current = performance.now();
           hold.current = window.setTimeout(() => (paused.current = true), 220);
         }}

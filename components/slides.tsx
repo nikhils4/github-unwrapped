@@ -1,6 +1,6 @@
 "use client";
 
-import { cloneElement, isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { cloneElement, isValidElement, useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { DAY, compact, fit, fmtDate, hourLabel, nf, parseDay, plural, u } from "@/lib/format";
 import { makeImage } from "@/lib/shareImage";
 import { REPO_URL, SITE_URL } from "@/lib/site";
@@ -55,6 +55,18 @@ function weight(mb: number): ReactNode {
   return <>That is <b>{nf(mb / 4700)}</b> DVDs of code.</>;
 }
 
+/* The card as a picture. Drawn once per person and shared by every button that needs it. */
+const pictures = new WeakMap<Stats, Promise<Blob>>();
+function pictureOf(s: Stats) {
+  let p = pictures.get(s);
+  if (!p) {
+    p = makeImage(s, weekBars(s));
+    pictures.set(s, p);
+    p.catch(() => pictures.delete(s));
+  }
+  return p;
+}
+
 function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
   const [save, setSave] = useState("Save image");
   const [link, setLink] = useState("Copy link");
@@ -64,10 +76,9 @@ function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
   const flash = (set: (s: string) => void, now: string, back: string, ms = 1800) => { set(now); setTimeout(() => set(back), ms); };
 
   // The card is drawn as soon as this screen shows, so sharing never has to wait for it.
-  const card = useRef<Promise<Blob> | null>(null);
-  const picture = () => (card.current ??= makeImage(stats, weekBars(stats)));
+  const picture = () => pictureOf(stats);
   useEffect(() => {
-    const t = setTimeout(() => picture().catch(() => { card.current = null; }), 600);
+    const t = setTimeout(() => picture().catch(() => {}), 600);
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -170,9 +181,33 @@ export function weekBars(s: Stats): number[] {
 
 /** The card people take away: their name, their number, their colour. */
 function TradingCard({ s, avatar }: { s: Stats; avatar: string }) {
+  const [note, setNote] = useState("");
+  // Tap the card to copy it as a picture, ready to paste into any chat or post.
+  const copy = () => {
+    const done = (text: string) => { setNote(text); setTimeout(() => setNote(""), 3000); };
+    setNote("Copying…");
+    try {
+      // The picture is handed over as a promise so the copy still counts as part of the tap.
+      navigator.clipboard.write([new ClipboardItem({ "image/png": pictureOf(s) })]).then(
+        () => { track("card_copied"); done("Copied ✓"); },
+        () => done("Use Save image"),
+      );
+    } catch {
+      done("Use Save image");
+    }
+  };
+
   return (
     <div className="tc-wrap" data-a="pop">
-      <div className="tc" style={{ "--h": s.hue } as React.CSSProperties}>
+      <div
+        className="tc"
+        style={{ "--h": s.hue } as React.CSSProperties}
+        role="button"
+        tabIndex={0}
+        aria-label="Copy your card as an image"
+        onClick={copy}
+        onKeyDown={(e) => { if (e.key === "Enter") copy(); }}
+      >
         <div className="tc-top"><span>GitHub Unwrapped</span><span>{s.edition}</span></div>
         <div className="tc-who">
           <img src={avatar} alt="" />
@@ -186,7 +221,7 @@ function TradingCard({ s, avatar }: { s: Stats; avatar: string }) {
         <div className="tc-grid">
           {summaryTiles(s).map(([v, l]) => <div key={l}><b style={fit(v, 5.4, 18.5, 0.56)}>{v}</b><span>{l}</span></div>)}
         </div>
-        <div className="tc-foot"><span>{SITE_URL.replace(/^https?:\/\//, "")}</span><span>★</span></div>
+        <div className="tc-foot"><span>{SITE_URL.replace(/^https?:\/\//, "")}</span><span className="tc-copy">{note || "Tap card to copy"}</span></div>
       </div>
     </div>
   );
