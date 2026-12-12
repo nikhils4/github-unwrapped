@@ -402,7 +402,7 @@ export function buildSlides(s: Stats, onClose: () => void): SlideDef[] {
             {s.silences.map((r) => <div className="row" data-a="" key={r.name}><span>{r.name}</span><em>{nf(r.days)} days</em></div>)}
           </div>
           {s.oneDay >= 2 && (
-            <div className="cards"><div className="card" data-a=""><b>{nf(s.oneDay)} one day wonders</b><span>Started, pushed the same day, never opened again.</span></div></div>
+            <div className="cards"><div className="card" data-a=""><b>{nf(s.oneDay)} one day wonders</b><span>Started, pushed the same day, never pushed to again.</span></div></div>
           )}
         </>,
       });
@@ -413,7 +413,7 @@ export function buildSlides(s: Stats, onClose: () => void): SlideDef[] {
           <p className="k" data-a="">The graveyard</p>
           <div className="big" data-a="pop" style={{ fontSize: u(44) }}>0</div>
           <H sm>abandoned repos. Everything you own was touched in the last two years.</H>
-          <p className="p" data-a="">Almost nobody can say that.</p>
+          <p className="p" data-a="">Nothing left behind.</p>
         </>,
       });
     }

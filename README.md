@@ -2,7 +2,7 @@
 
 **Type any GitHub username. Get the story of their code.**
 
-Ten animated cards about a public GitHub profile, in the style of a year-end recap. No login, public data only.
+Up to eleven animated cards about a public GitHub profile, in the style of a year-end recap. No login, public data only.
 
 ### [Try it live → gh-unwrapped.com](https://gh-unwrapped.com)
 

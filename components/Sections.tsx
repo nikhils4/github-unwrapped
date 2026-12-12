@@ -150,7 +150,7 @@ export default function Sections({ onPick, busy }: { onPick: Pick; busy: boolean
       <section className="band" aria-labelledby="cards-h">
         <motion.div {...reveal}>
           <p className="kicker">What is inside</p>
-          <h2 id="cards-h">Your GitHub Wrapped, in nine cards.</h2>
+          <h2 id="cards-h">Your GitHub Wrapped, card by card.</h2>
         </motion.div>
         <ol className="inside">
           {CARDS.map(([name, text], i) => (
