@@ -315,7 +315,7 @@ function archetype(s: Omit<Stats, "type" | "edition" | "hue" | "hue2">) {
     ["Archaeologist", "Your profile is a museum of earlier versions of you.", s.ownCount >= 8 && s.deadPct >= 55 ? 0.4 + s.deadPct / 250 : 0, "old"],
     ["Weekend Warrior", "The real work starts when the work week ends.", y && y.weekendPct >= 38 ? 0.5 + y.weekendPct / 200 : 0, "weekend"],
     ["Machine", `${nf(y?.total || 0)} contributions in a year. That is not a hobby.`, y && y.total >= 2500 && y.total < 8000 ? 0.75 + y.total / 20000 : 0, "volume"],
-    ["Juggernaut", `${nf(y?.total || 0)} contributions in a year. That is over ${nf(Math.floor((y?.total || 0) / 365))} a day.`, y && y.total >= 8000 ? 1.2 : 0, "volume"],
+    ["Juggernaut", `${nf(y?.total || 0)} contributions in a year. About ${nf(Math.round((y?.total || 0) / (y?.days.length || 365)))} a day.`, y && y.total >= 8000 ? 1.2 : 0, "volume"],
     ["Collector", `${nf(s.forkedCount)} forks on the shelf. You keep the good stuff close.`, s.forkedCount >= 20 && s.forkedCount > s.ownCount ? 0.6 : 0, "forks"],
     ["Old Guard", `User #${nf(s.id)}. You watched GitHub get built.`, s.id < 50000 ? 1.15 : 0, "years"],
     ["Veteran", `${years} years in. You were here before it was cool.`, years >= 12 && s.id >= 50000 ? 0.5 + years / 60 : 0, "years"],
