@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
-import type { Raw } from "@/lib/github";
+import type { Raw, Repo } from "@/lib/github";
 
 /*
  * Server-side loading with the site's own GitHub token (5,000 requests an hour,
@@ -61,11 +61,36 @@ query ($login: String!) {
       totalCount
       nodes { name isFork stargazerCount owner { login } }
     }
+    built: repositories(first: 8, ownerAffiliations: [ORGANIZATION_MEMBER], privacy: PUBLIC, isFork: false, orderBy: { field: STARGAZERS, direction: DESC }) {
+      nodes { name owner { login } stargazerCount forkCount diskUsage createdAt pushedAt description primaryLanguage { name } }
+    }
   }
 }`;
 
-/** Repos outside their own profile that they worked on in the last year. Never holds the story up: null if GitHub says no. */
-async function beyond(token: string, login: string): Promise<Raw["beyond"]> {
+/**
+ * True when this person is one of the three people who wrote the most of a repo. Bots do not count.
+ * This is what separates "a repo you build under your organisation" from "a repo your employer happens to own".
+ */
+async function leads(token: string, login: string, owner: string, name: string): Promise<boolean> {
+  try {
+    const r = await fetch(`https://api.github.com/repos/${owner}/${name}/contributors?per_page=8`, {
+      headers: headers(token),
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!r.ok) return false;
+    const people: { login: string; type: string }[] = await r.json();
+    return people.filter((p) => p.type !== "Bot" && !p.login.endsWith("[bot]")).slice(0, 3).some((p) => p.login.toLowerCase() === login.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Repos outside their own profile: the ones they worked on in the last year, and the organisation
+ * repos they lead (`built`), which join their own repos in every count. Never holds the story up.
+ */
+async function beyond(token: string, login: string): Promise<{ seen: Raw["beyond"]; built: Repo[] }> {
+  const none = { seen: null, built: [] };
   try {
     const r = await fetch("https://api.github.com/graphql", {
       method: "POST",
@@ -75,9 +100,24 @@ async function beyond(token: string, login: string): Promise<Raw["beyond"]> {
     });
     const user = r.ok ? (await r.json()).data?.user : null;
     const to = user?.repositoriesContributedTo;
-    if (!to) return null;
+    if (!to) return none;
+    type Node = { name: string; owner: { login: string }; stargazerCount: number; forkCount: number; diskUsage: number | null; createdAt: string; pushedAt: string | null; description: string | null; primaryLanguage: { name: string } | null };
+    const candidates: Node[] = (user.built?.nodes || []).filter(Boolean);
+    const checks = await Promise.all(candidates.map((n) => leads(token, login, n.owner.login, n.name)));
+    const built: Repo[] = candidates.filter((_, i) => checks[i]).map((r) => ({
+      name: r.name,
+      org: r.owner.login,
+      fork: false,
+      stars: r.stargazerCount,
+      forks: r.forkCount,
+      lang: r.primaryLanguage?.name ?? null,
+      size: r.diskUsage ?? 0,
+      created: r.createdAt,
+      pushed: r.pushedAt || r.createdAt,
+      desc: !!r.description,
+    }));
     const orgs = new Set<string>((user.organizations?.nodes || []).map((o: { login: string }) => o.login.toLowerCase()));
-    return {
+    return { built, seen: {
       total: to.totalCount,
       repos: to.nodes
         .filter((n: { isFork: boolean } | null) => n && !n.isFork)
@@ -87,9 +127,9 @@ async function beyond(token: string, login: string): Promise<Raw["beyond"]> {
           stars: n.stargazerCount,
           member: orgs.has(n.owner.login.toLowerCase()),
         })),
-    };
+    } };
   } catch {
-    return null;
+    return none;
   }
 }
 
@@ -233,7 +273,7 @@ async function loadProfile(token: string, login: string): Promise<Raw> {
       following: first.following.totalCount,
       publicRepos: first.repositories.totalCount,
     },
-    repos: [...first.repositories.nodes, ...more].map((r) => ({
+    repos: [...first.repositories.nodes, ...more].map((r): Repo => ({
       name: r.name,
       fork: r.isFork,
       stars: r.stargazerCount,
@@ -243,11 +283,11 @@ async function loadProfile(token: string, login: string): Promise<Raw> {
       created: r.createdAt,
       pushed: r.pushedAt || r.createdAt,
       desc: !!r.description,
-    })),
+    })).concat(elsewhere.built),
     events: recent,
     days,
     latestId,
     partial: first.repositories.totalCount > 300,
-    beyond: elsewhere,
+    beyond: elsewhere.seen,
   };
 }

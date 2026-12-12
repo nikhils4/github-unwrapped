@@ -287,6 +287,7 @@ export function buildSlides(s: Stats, onClose: () => void): SlideDef[] {
         <H sm>You have built</H>
         <div className="big" data-a="pop" style={fit(nf(s.ownCount), 44, 60)}><Count n={s.ownCount} /></div>
         <H sm>public {plural(s.ownCount, "repo")} of your own.</H>
+        {s.led && <p className="p" data-a="">That counts <b>{nf(s.led.n)}</b> you lead at {s.led.orgs.slice(0, 2).join(" and ")}{s.led.orgs.length > 2 ? " and more" : ""}.</p>}
         <p className="p" data-a="">Together they weigh {s.sizeMB >= 10 ? nf(s.sizeMB) : s.sizeMB.toFixed(1)} MB. {weight(s.sizeMB)}</p>
       </>,
       b: <>
@@ -343,7 +344,7 @@ export function buildSlides(s: Stats, onClose: () => void): SlideDef[] {
             ? <><b>{Math.round(c.latePct)}%</b> of it happens between 10 PM and 5 AM.</>
             : c.weekendPct >= 25 ? <><b>{Math.round(c.weekendPct)}%</b> of it happens on weekends.</> : <>Only {Math.round(c.weekendPct)}% of it happens on weekends.</>}
         </p>
-        <p className="note late" data-a="">{c.fromRepos ? `From ${nf(c.n)} repo timestamps` : `From your last ${nf(c.n)} public actions`}, in this device's time zone.</p>
+        <p className="note late" data-a="">{c.fromRepos ? `From ${nf(c.n)} repo timestamps` : `From your last ${nf(c.n)} public actions`}, {c.zone === null ? "in this device's time zone" : `in a time zone guessed from your quiet hours (UTC${c.zone < 0 ? "−" : "+"}${Math.abs(c.zone)})`}.</p>
       </>,
       b: <svg className="clock" viewBox="-12 -12 224 224" data-a="">
         <circle cx="100" cy="100" r="42" />
@@ -427,13 +428,13 @@ export function buildSlides(s: Stats, onClose: () => void): SlideDef[] {
         <H sm>People love this one most.</H>
         <div className="big wrap" data-a="wipe" style={fit(r.name, 17, 84, 0.58)}>{r.name}</div>
         <p className="p" data-a=""><b>{nf(r.stars)}</b> {plural(r.stars, "star")}. {s.ownCount > 1 && share >= 20 ? `That is ${Math.round(share)}% of all the stars you have.` : `Forked ${nf(r.forks)} ${plural(r.forks, "time")}.`}</p>
-        <p className="p" data-a="">You started it on {fmtDate(r.created)}{r.lang ? `, in ${r.lang}` : ""}.</p>
+        <p className="p" data-a="">{r.org ? `It started at ${r.org}` : "You started it"} on {fmtDate(r.created)}{r.lang ? `, in ${r.lang}` : ""}.</p>
       </>,
       b: s.topRepos.length >= 2 ? <>
         <p className="k" data-a="">Your top {s.topRepos.length}</p>
         <div className="langs rank">
           {s.topRepos.map((t) => (
-            <div className="lang-row" data-a="" key={t.name}>
+            <div className="lang-row" data-a="" key={(t.org || "") + "/" + t.name}>
               <span>{t.name}</span><em>{compact(t.stars)} ★</em>
               <div className="lang-bar"><i style={{ "--w": `${Math.max(4, Math.sqrt(t.stars / r.stars) * 100)}%` } as React.CSSProperties} /></div>
             </div>

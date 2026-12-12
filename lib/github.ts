@@ -6,6 +6,8 @@ const DAY = 864e5;
 
 export interface Repo {
   name: string;
+  /** Set when the repo sits under an organisation they belong to and they are one of its three main authors. */
+  org?: string;
   fork: boolean;
   stars: number;
   forks: number;

@@ -38,7 +38,8 @@ Tap or click to move, hold to pause, or use the arrow keys.
 - **Stack:** Next.js (App Router), React, TypeScript and [Motion](https://motion.dev) for every animation.
 - **Data:** one server route, `/api/profile/:login`, asks GitHub's API for the profile, repos, contribution calendar and recent public activity. Each profile is cached for an hour.
 - **Fallback:** if the server has no token or GitHub pushes back, the page fetches the same data straight from the visitor's browser.
-- **Facts:** everything on the cards is worked out in the browser from that one response. Clock times use the viewer's time zone.
+- **Facts:** everything on the cards is worked out in the browser from that one response. Clock times use a time zone guessed from the hours the person goes quiet, and fall back to the viewer's time zone when there is too little activity to guess.
+- **Organisation repos:** public repos under an organisation the person publicly belongs to are counted as their own when they are one of the three main authors. The eight most starred are checked.
 - **Background:** the moving grid is a canvas drawing of a contribution graph that reacts to the pointer.
 - **Live counter:** the globe and the story count live in Postgres. gh-unwrapped.com uses [Neon](https://neon.com). Only totals are kept: per country and per area about 100 km across, never who looked at what.
 

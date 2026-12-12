@@ -36,7 +36,10 @@ export interface Stats {
   bestYear: { year: number; n: number } | null;
   startDay: { day: string; pct: number } | null;
   noDesc: number;
-  clock: { hours: number[]; peak: number; n: number; latePct: number; weekendPct: number; label: string; fromRepos: boolean } | null;
+  /** `zone` is the guessed UTC offset in hours, or null when the hours are in the viewer's own time zone. */
+  clock: { hours: number[]; peak: number; n: number; latePct: number; weekendPct: number; label: string; fromRepos: boolean; zone: number | null } | null;
+  /** Organisation repos they lead, already counted with their own. */
+  led: { n: number; stars: number; orgs: string[] } | null;
   eventCount: number;
   hotRepo: { name: string; n: number } | null;
   year: {
@@ -79,6 +82,32 @@ function topOf<K>(map: Map<K, number>): [K, number] | null {
   return best;
 }
 
+/**
+ * Guess the hours between their time zone and UTC from when they go quiet.
+ * Finds the seven hours in a row with the least activity and calls that midnight to 7 AM.
+ * Makes no claim about working hours. Null when there is too little to go on or no clear quiet spell.
+ */
+export function guessZone(stamps: string[]): number | null {
+  if (stamps.length < 40) return null;
+  const utc = Array<number>(24).fill(0);
+  for (const t of stamps) utc[new Date(t).getUTCHours()]++;
+  const sums = utc.map((_, h) => { let n = 0; for (let i = 0; i < 7; i++) n += utc[(h + i) % 24]; return n; });
+  const min = Math.min(...sums);
+  if (min / stamps.length > 0.08) return null;
+  // Several start hours can tie. Take the middle of the longest run of them.
+  let best = { start: 0, len: 0 };
+  for (let h = 0; h < 24; h++) {
+    if (sums[h] !== min || sums[(h + 23) % 24] === min) continue;
+    let len = 1;
+    while (len < 24 && sums[(h + len) % 24] === min) len++;
+    if (len > best.len) best = { start: h, len };
+  }
+  if (!best.len) return null; // every hour ties: no shape at all
+  const quietFrom = (best.start + Math.floor((best.len - 1) / 2)) % 24;
+  const off = (24 - quietFrom) % 24;
+  return off > 12 ? off - 24 : off;
+}
+
 export function compute(d: Raw): Stats {
   const now = Date.now();
   const usr = d.user;
@@ -118,16 +147,21 @@ export function compute(d: Raw): Stats {
   let clock: Stats["clock"] = null;
   if (stamps.length >= 6) {
     const hours = Array<number>(24).fill(0);
+    const zone = guessZone(stamps);
     let weekend = 0;
     for (const t of stamps) {
+      // With a guessed zone the card reads the same for every viewer. Without one it falls back to the viewer's clock.
       const dt = new Date(t);
-      hours[dt.getHours()]++;
-      if (dt.getDay() === 0 || dt.getDay() === 6) weekend++;
+      const at = zone === null ? dt : new Date(+dt + zone * 36e5);
+      const hour = zone === null ? at.getHours() : at.getUTCHours();
+      const day = zone === null ? at.getDay() : at.getUTCDay();
+      hours[hour]++;
+      if (day === 0 || day === 6) weekend++;
     }
     const peak = hours.indexOf(Math.max(...hours));
     const late = hours.reduce((a, n, h) => a + (h >= 22 || h < 5 ? n : 0), 0);
     clock = {
-      hours, peak, n: stamps.length, fromRepos,
+      hours, peak, n: stamps.length, fromRepos, zone,
       latePct: (late / stamps.length) * 100,
       weekendPct: (weekend / stamps.length) * 100,
       label: peak >= 21 || peak < 5 ? "Night owl" : peak < 9 ? "Early bird" : peak < 12 ? "Morning machine" : peak < 17 ? "Daylight coder" : "Evening shipper",
@@ -179,6 +213,8 @@ export function compute(d: Raw): Stats {
     };
   }
 
+  const ledRepos = own.filter((r) => r.org);
+
   const s: Omit<Stats, "type" | "edition" | "hue"> = {
     login: usr.login,
     name: usr.name || usr.login,
@@ -217,6 +253,7 @@ export function compute(d: Raw): Stats {
     hotRepo: hot ? { name: hot[0].split("/").pop() as string, n: hot[1] } : null,
     year,
     beyond,
+    led: ledRepos.length ? { n: ledRepos.length, stars: ledRepos.reduce((a, r) => a + r.stars, 0), orgs: [...new Set(ledRepos.map((r) => r.org as string))] } : null,
   };
   return { ...s, type: archetype(s), edition: "No. " + nf(usr.id), hue: Math.round((usr.id * 137.508) % 360) };
 }
