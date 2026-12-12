@@ -101,7 +101,6 @@ function Pulse() {
             {data!.countries.length > 6 && (
               <button type="button" className="more" onClick={() => setAll(!all)}>{all ? "Show fewer" : `All ${data!.countries.length} countries`}</button>
             )}
-            <Link href="/countries" className="more race-link">See the country race →</Link>
           </>
         )}
       </motion.div>

@@ -9,7 +9,7 @@ import { REPO_URL } from "@/lib/site";
 import { nf } from "@/lib/format";
 import { usePulse } from "@/lib/usePulse";
 import { RaceTicker } from "./Race";
-import { raceBoard, standings } from "@/lib/race";
+import { standings } from "@/lib/race";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 
@@ -31,10 +31,10 @@ const TICKER = [
   ["Speaks", "8 languages"], ["", "17 one day wonders"], ["Favourite word", "“backend”"], ["Here before", "99.7% of GitHub"],
 ];
 
-/** The strip under the hero: the country race once there is one, sample facts until then. */
+/** The strip under the hero: countries by stories opened, or sample facts until there are numbers. */
 function Ticker() {
   const data = usePulse();
-  if (standings(data, raceBoard(data)).length >= 3) return <RaceTicker />;
+  if (standings(data).length >= 3) return <RaceTicker />;
   return (
     <motion.div className="ticker-track" aria-hidden="true" animate={{ x: ["0%", "-50%"] }} transition={{ duration: 46, ease: "linear", repeat: Infinity }}>
       {[...TICKER, ...TICKER].map(([label, val], i) => (

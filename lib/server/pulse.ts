@@ -24,15 +24,9 @@ export interface Pulse {
   cells?: Record<string, number>;
   /** Stories per ten minutes, for the last day. Key is the time divided by ten minutes. */
   ticks?: Record<string, number>;
-  /** Stories per country per week, for the race. Outer key is the week number, inner key the country code. */
-  weeks?: Record<string, Record<string, number>>;
 }
 
 const TICK = 6e5;
-const WEEK = 6048e5;
-/** Race weeks run Monday to Monday, UTC. The first moment of time was a Thursday, hence the three days. */
-const weekOf = (t = Date.now()) => Math.floor((t + 3 * 864e5) / WEEK);
-const weekEnds = (week: number) => (week + 1) * WEEK - 3 * 864e5;
 const MAX_CELLS = 1500;
 const EMPTY: Pulse = { count: 0, recent: [], points: [], countries: {} };
 let local: Pulse = EMPTY; // used when there is no blob store, e.g. on a laptop
@@ -105,10 +99,6 @@ async function recordBlob(login: string, geo: Geo) {
   if (geo.code) {
     const c = p.countries[geo.code] || { name: geo.name || geo.code, n: 0 };
     p.countries[geo.code] = { name: geo.name || c.name, n: c.n + 1 };
-    const week = weekOf(now);
-    const weeks: Record<string, Record<string, number>> = { ...p.weeks, [week]: { ...p.weeks?.[week], [geo.code]: (p.weeks?.[week]?.[geo.code] || 0) + 1 } };
-    for (const k of Object.keys(weeks)) if (Number(k) < week - 1) delete weeks[k];
-    p.weeks = weeks;
   }
   await write(p);
 }
@@ -119,15 +109,7 @@ async function snapshotBlob() {
   const at = (back: number) => p.ticks?.[tick - back] || 0;
   let hour = 0, day = 0;
   for (let i = 0; i < 144; i++) { if (i < 6) hour += at(i); day += at(i); }
-  const week = weekOf();
-  const ranked = (w: number) => Object.entries(p.weeks?.[w] || {}).map(([code, n]) => ({ code, n })).sort((a, b) => b.n - a.n || (a.code < b.code ? -1 : 1));
   return {
-    /** This week's race: stories per country since Monday, most first. */
-    week: ranked(week),
-    /** When this week's race ends, in milliseconds. */
-    weekEnds: weekEnds(week),
-    /** The country that won last week, if there was a race. */
-    champ: ranked(week - 1)[0]?.code ?? null,
     count: p.count,
     /** The newest dots, newest first. */
     points: p.points.slice(0, 12),
@@ -157,7 +139,6 @@ function prepare() {
       q`CREATE TABLE IF NOT EXISTS pulse_cell (lat smallint NOT NULL, lng smallint NOT NULL, n int NOT NULL, PRIMARY KEY (lat, lng))`,
       q`CREATE TABLE IF NOT EXISTS pulse_tick (tick bigint PRIMARY KEY, n int NOT NULL)`,
       q`CREATE TABLE IF NOT EXISTS pulse_recent (login text PRIMARY KEY, at timestamptz NOT NULL)`,
-      q`CREATE TABLE IF NOT EXISTS pulse_country_week (week int NOT NULL, code text NOT NULL, n int NOT NULL, PRIMARY KEY (week, code))`,
     ]);
     if ((await q`SELECT 1 FROM pulse_total`).length) return;
     const old = await read();
@@ -192,9 +173,6 @@ async function recordPg(login: string, geo: Geo) {
     q`DELETE FROM pulse_recent WHERE at < now() - interval '1 hour'`,
   ];
   if (geo.code) steps.push(q`
-    INSERT INTO pulse_country_week (week, code, n) VALUES (${weekOf()}, ${geo.code}, 1)
-    ON CONFLICT (week, code) DO UPDATE SET n = pulse_country_week.n + 1`);
-  if (geo.code) steps.push(q`
     INSERT INTO pulse_country (code, name, n) VALUES (${geo.code}, ${geo.name || geo.code}, 1)
     ON CONFLICT (code) DO UPDATE SET n = pulse_country.n + 1, name = CASE WHEN ${geo.name} <> '' THEN ${geo.name} ELSE pulse_country.name END`);
   if (geo.lat != null && geo.lng != null) steps.push(q`
@@ -207,23 +185,17 @@ async function snapshotPg() {
   const q = sql!;
   await prepare();
   const tick = Math.floor(Date.now() / TICK);
-  const week = weekOf();
-  const [total, countries, cells, ticks, race, last] = await q.transaction([
+  const [total, countries, cells, ticks] = await q.transaction([
     q`SELECT n FROM pulse_total WHERE id = 1`,
     q`SELECT code, name, n FROM pulse_country ORDER BY n DESC, code`,
     q`SELECT lat, lng, n FROM pulse_cell ORDER BY n DESC LIMIT ${MAX_CELLS}`,
     q`SELECT tick, n FROM pulse_tick WHERE tick > ${tick - 144}`,
-    q`SELECT code, n FROM pulse_country_week WHERE week = ${week} ORDER BY n DESC, code`,
-    q`SELECT code FROM pulse_country_week WHERE week = ${week - 1} ORDER BY n DESC, code LIMIT 1`,
   ]);
   const per = new Map(ticks.map((t) => [Number(t.tick), Number(t.n)]));
   const at = (back: number) => per.get(tick - back) || 0;
   let hour = 0, day = 0;
   for (let i = 0; i < 144; i++) { if (i < 6) hour += at(i); day += at(i); }
   return {
-    week: race.map((c) => ({ code: String(c.code), n: Number(c.n) })),
-    weekEnds: weekEnds(week),
-    champ: last[0] ? String(last[0].code) : null,
     count: Number(total[0]?.n || 0),
     points: [] as [number, number][],
     cells: cells.map((c) => [Number(c.lat), Number(c.lng), Number(c.n)] as [number, number, number]),
