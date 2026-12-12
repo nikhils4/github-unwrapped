@@ -699,7 +699,7 @@ a.now:hover { border-color: var(--lime); }
 @keyframes race-in { from { opacity: 0; transform: translateY(8px); } }
 
 /* Named with the tag so the hero form's row layout does not reach it on the home page. */
-form.vs-form, .home form.vs-form { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 10px; align-items: center; max-width: 760px; }
+form.vs-form, .home form.vs-form { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .vs-form > i { font-style: normal; font-family: var(--mono); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; opacity: .55; }
 .vs-form .again { margin: 0; }
 .vs-form .field-box { min-width: 0; }
