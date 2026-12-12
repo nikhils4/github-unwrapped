@@ -207,7 +207,7 @@ function TradingCard({ s, avatar }: { s: Stats; avatar: string }) {
     <div className="tc-wrap" data-a="pop">
       <div
         className="tc"
-        style={{ "--h": s.hue } as React.CSSProperties}
+        style={{ "--h": s.hue, "--h2": s.hue2 } as React.CSSProperties}
         role="button"
         tabIndex={0}
         aria-label="Copy your card as an image"
@@ -522,7 +522,7 @@ export function buildSlides(s: Stats, onClose: () => void): SlideDef[] {
       <div className="wide-only">
         <p className="k" data-a="">That is a wrap</p>
         <H>{s.name.split(" ")[0]}, this card is <b>yours.</b></H>
-        <p className="p" data-a="">Nobody else gets this name, number and colour. Save it. Post it.</p>
+        <p className="p" data-a="">The name is built from your own numbers. The number and the two colours are yours alone. Save it. Post it.</p>
       </div>
       <Actions stats={s} onClose={onClose} />
       <RaceLine />

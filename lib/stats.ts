@@ -64,8 +64,9 @@ export interface Stats {
   type: { title: string; line: string };
   /** Their account number, used as the card's edition number. */
   edition: string;
-  /** A colour of their own, 0 to 360, derived from the account number. */
+  /** Two colours of their own, each 0 to 360. No other account has the same pair. */
   hue: number;
+  hue2: number;
 }
 
 function tally<T, K>(list: T[], fn: (x: T) => K | null | undefined) {
@@ -215,7 +216,7 @@ export function compute(d: Raw): Stats {
 
   const ledRepos = own.filter((r) => r.org);
 
-  const s: Omit<Stats, "type" | "edition" | "hue"> = {
+  const s: Omit<Stats, "type" | "edition" | "hue" | "hue2"> = {
     login: usr.login,
     name: usr.name || usr.login,
     avatar: usr.avatar,
@@ -255,54 +256,105 @@ export function compute(d: Raw): Stats {
     beyond,
     led: ledRepos.length ? { n: ledRepos.length, stars: ledRepos.reduce((a, r) => a + r.stars, 0), orgs: [...new Set(ledRepos.map((r) => r.org as string))] } : null,
   };
-  return { ...s, type: archetype(s), edition: "No. " + nf(usr.id), hue: Math.round((usr.id * 137.508) % 360) };
+  const [hue, hue2] = coloursOf(usr.id);
+  return { ...s, type: archetype(s), edition: "No. " + nf(usr.id), hue, hue2 };
+}
+
+/** A short word for a language, as developers say it. Null when the name would not read well in a title. */
+const SHORT: Record<string, string> = {
+  JavaScript: "JS", TypeScript: "TS", "Jupyter Notebook": "Notebook", "Vim Script": "Vim", "Vim script": "Vim", "Emacs Lisp": "Emacs",
+  "Objective-C": "ObjC", "Objective-C++": "ObjC", Dockerfile: "Docker", "Visual Basic .NET": "VB", "Common Lisp": "Lisp",
+  "Game Maker Language": "GML", PowerShell: "PowerShell", "C#": "C#", "F#": "F#", "C++": "C++",
+};
+const langWord = (name?: string) => (!name ? null : SHORT[name] ?? (/^[\w+#.]{1,10}$/.test(name) ? name : null));
+
+/** The same whole number for the same person and salt, every time. Used to choose between names that all fit. */
+const pick = (id: number, salt: number, n: number) => (Math.imul(id ^ salt, 0x9e3779b1) >>> 8) % n;
+
+/**
+ * Two colours that belong to one account and no other. The account number is scrambled
+ * (multiplying by an odd number is reversible, so no two accounts land on the same result),
+ * then split in half: fifteen bits for each colour. Holds for the first billion accounts.
+ */
+export function coloursOf(id: number): [number, number] {
+  const x = Math.imul(id, 0x9e3779b1) & 0x3fffffff;
+  const turn = (v: number) => Math.round((v / 32768) * 36000) / 100;
+  return [turn(x & 32767), turn(x >>> 15)];
 }
 
 /**
- * Give this person a name of their own: a core type plus one word from a second trait,
- * like "The Prolific Marathoner". Every candidate scores itself and the highest wins.
+ * Give this person a name built from their own numbers: a describing word, their home
+ * language, and a core type, like "The Daily Rust Marathoner". Every part has to be true
+ * of them. Where several parts fit about equally well, the account number chooses, so two
+ * similar profiles do not end up with the same name.
  * Nothing here depends on the viewer's time zone, so the name is the same for everyone.
  */
-function archetype(s: Omit<Stats, "type" | "edition" | "hue">) {
+function archetype(s: Omit<Stats, "type" | "edition" | "hue" | "hue2">) {
   const years = Math.floor(s.yearsOn);
   const share = s.ownCount ? s.oneDay / s.ownCount : 0;
   const lang = s.langs[0];
+  const y = s.year;
+  const top = s.topRepo, topShare = top && s.stars ? top.stars / s.stars : 0;
 
-  // [name, line, score, trait]
+  // [name, line, score, trait]. A score of 0 means it does not apply.
   const cores: [string, string, number, string][] = [
     ["Quiet Builder", "No noise. Just work that keeps showing up.", 0.3, ""],
     ["Polyglot", `${s.langCount} languages and counting. Syntax is just a detail.`, s.langCount >= 6 ? 0.4 + s.langCount / 20 : 0, "langs"],
     ["Specialist", `${lang?.name} is home. You know every corner of it.`, s.ownCount >= 6 && lang?.pct >= 70 ? 0.45 + lang.pct / 250 : 0, "lang"],
-    ["Marathoner", `${s.year?.longest} days in a row. You do not miss.`, s.year && s.year.longest >= 21 ? 0.5 + s.year.longest / 120 : 0, "streak"],
-    ["Star Maker", `${compact(s.stars)} stars. People keep what you make.`, s.stars >= 300 ? 0.6 + Math.log10(s.stars) / 10 : 0, "stars"],
+    ["Marathoner", `${y?.longest} days in a row. You do not miss.`, y && y.longest >= 21 && y.longest < 120 ? 0.5 + y.longest / 120 : 0, "streak"],
+    ["Unbroken Streak", `${y?.longest} days in a row. Weekends included.`, y && y.longest >= 120 ? 1.25 : 0, "streak"],
+    ["Star Maker", `${compact(s.stars)} stars. People keep what you make.`, s.stars >= 300 && s.stars < 5000 ? 0.6 + Math.log10(s.stars) / 10 : 0, "stars"],
+    ["Crowd Pleaser", `${compact(s.stars)} stars. A crowd keeps what you make.`, s.stars >= 5000 && s.stars < 50000 ? 1.05 : 0, "stars"],
+    ["Household Name", `${compact(s.stars)} stars. Half of GitHub runs on something of yours.`, s.stars >= 50000 ? 1.15 : 0, "stars"],
+    ["Hitmaker", `${top?.name} holds ${Math.round(topShare * 100)}% of your stars. One was enough.`, top && s.stars >= 500 && s.ownCount >= 3 && topShare >= 0.7 ? 1.1 : 0, "stars"],
+    ["Minimalist", `${nf(s.ownCount)} ${plural(s.ownCount, "repo")}, ${compact(s.stars)} stars. Nothing wasted.`, s.ownCount <= 12 && s.stars >= 1000 ? 1.12 : 0, "few"],
+    ["Maintainer", `You lead ${nf(s.led?.n || 0)} ${plural(s.led?.n || 0, "repo")} at ${s.led?.orgs[0]}. Other people ship on your work.`, s.led && s.led.n >= 3 ? 1.1 : 0, "org"],
+    ["Open Sourcerer", `${nf(s.beyond?.total || 0)} repos you do not own got your work this year.`, s.beyond && s.beyond.total >= 15 ? 1.0 + Math.min(0.15, s.beyond.total / 400) : 0, "beyond"],
     ["Idea Machine", "You start more things than most people finish thinking about.", s.ownCount >= 12 && share >= 0.3 ? 0.45 + share / 2 : 0, "restless"],
+    ["Repo Factory", `${nf(s.ownCount)} repos of your own. The line never stops.`, s.ownCount >= 150 ? 1.0 : 0, "volume2"],
     ["Archaeologist", "Your profile is a museum of earlier versions of you.", s.ownCount >= 8 && s.deadPct >= 55 ? 0.4 + s.deadPct / 250 : 0, "old"],
-    ["Weekend Warrior", "The real work starts when the work week ends.", s.year && s.year.weekendPct >= 38 ? 0.5 + s.year.weekendPct / 200 : 0, "weekend"],
-    ["Machine", `${nf(s.year?.total || 0)} contributions in a year. That is not a hobby.`, s.year && s.year.total >= 2500 ? 0.75 + s.year.total / 20000 : 0, "volume"],
+    ["Weekend Warrior", "The real work starts when the work week ends.", y && y.weekendPct >= 38 ? 0.5 + y.weekendPct / 200 : 0, "weekend"],
+    ["Machine", `${nf(y?.total || 0)} contributions in a year. That is not a hobby.`, y && y.total >= 2500 && y.total < 8000 ? 0.75 + y.total / 20000 : 0, "volume"],
+    ["Juggernaut", `${nf(y?.total || 0)} contributions in a year. Nothing slows you down.`, y && y.total >= 8000 ? 1.2 : 0, "volume"],
     ["Collector", `${nf(s.forkedCount)} forks on the shelf. You keep the good stuff close.`, s.forkedCount >= 20 && s.forkedCount > s.ownCount ? 0.6 : 0, "forks"],
-    ["Veteran", `${years} years in. You were here before it was cool.`, years >= 12 ? 0.5 + years / 60 : 0, "years"],
-    ["Sprinter", `${nf(s.year?.best.n || 0)} contributions in a single day. Then a nap.`, s.year && s.year.best.n >= 60 && s.year.longest < 14 ? 0.62 : 0, "burst"],
+    ["Old Guard", `User #${nf(s.id)}. You watched GitHub get built.`, s.id < 50000 ? 1.15 : 0, "years"],
+    ["Veteran", `${years} years in. You were here before it was cool.`, years >= 12 && s.id >= 50000 ? 0.5 + years / 60 : 0, "years"],
+    ["Sprinter", `${nf(y?.best.n || 0)} contributions in a single day. Then a nap.`, y && y.best.n >= 60 && y.longest < 14 ? 0.62 : 0, "burst"],
     ["Newcomer", "Day one energy. The story is just starting.", s.daysOn < 200 ? 0.9 : 0, "new"],
   ];
-  const [core, line, , coreTrait] = cores.sort((a, b) => b[2] - a[2])[0];
+  // Everything close to the best fit is a fair name. The account number picks one of them.
+  const fits = cores.filter((c) => c[2] > 0).sort((a, b) => b[2] - a[2]);
+  const near = fits.filter((c) => c[2] >= fits[0][2] - 0.2);
+  const [core, line, , coreTrait] = near[pick(s.id, 1, near.length)];
 
   // [word, score, trait]
   const words: [string, number, string][] = [
-    ["Legendary", s.stars >= 5000 ? 1 : 0, "stars"],
-    ["Daily", s.year && s.year.off <= 60 ? 0.7 : 0, "streak"],
-    ["Relentless", s.year && s.year.longest >= 30 ? 0.5 + s.year.longest / 300 : 0, "streak"],
-    ["Prolific", s.ownCount >= 40 ? 0.5 + s.ownCount / 1000 : 0, "volume2"],
-    ["Veteran", years >= 10 ? 0.52 : 0, "years"],
-    ["Weekend", s.year && s.year.weekendPct >= 38 ? 0.5 : 0, "weekend"],
-    ["Restless", s.ownCount >= 12 && share >= 0.3 ? 0.48 : 0, "restless"],
+    ["Legendary", s.stars >= 5000 ? 0.8 : 0, "stars"],
     ["Rising", s.stars >= 50 && s.stars < 5000 ? 0.46 : 0, "stars"],
-    ["Multilingual", s.langCount >= 6 ? 0.45 : 0, "langs"],
-    ["Nostalgic", s.ownCount >= 8 && s.deadPct >= 70 ? 0.44 : 0, "old"],
-    ["Fresh", s.daysOn < 365 ? 0.5 : 0, "new"],
-    [lang && /^[\w+#.]{1,10}$/.test(lang.name) ? lang.name : "", lang ? 0.4 : 0, "langs"],
+    ["Daily", y && y.off <= 60 ? 0.7 : 0, "streak"],
+    ["Relentless", y && y.longest >= 30 ? 0.5 + Math.min(0.3, y.longest / 300) : 0, "streak"],
+    ["Steady", y && y.longest >= 10 && y.off <= 180 ? 0.55 : 0, "streak"],
+    ["Explosive", y && y.best.n >= 80 ? 0.6 : 0, "burst"],
+    ["Weekend", y && y.weekendPct >= 38 ? 0.6 : 0, "weekend"],
+    ["Weekday", y && y.total >= 300 && y.weekendPct <= 8 ? 0.55 : 0, "weekend"],
+    ["Prolific", s.ownCount >= 40 ? 0.5 + Math.min(0.2, s.ownCount / 1000) : 0, "volume2"],
+    ["Focused", s.ownCount >= 3 && s.ownCount <= 15 ? 0.5 : 0, "few"],
+    ["Veteran", years >= 10 ? 0.55 : 0, "years"],
+    ["Founding", s.id < 500000 ? 0.75 : 0, "years"],
+    ["Restless", s.ownCount >= 12 && share >= 0.3 ? 0.5 : 0, "restless"],
+    ["Multilingual", s.langCount >= 6 ? 0.5 : 0, "langs"],
+    ["Nostalgic", s.ownCount >= 8 && s.deadPct >= 70 ? 0.5 : 0, "old"],
+    ["Tidy", s.ownCount >= 10 && s.noDesc === 0 ? 0.55 : 0, "tidy"],
+    ["Generous", s.forksOfYours >= 1000 ? 0.6 : 0, "forks2"],
+    ["Fresh", s.daysOn < 365 ? 0.6 : 0, "new"],
   ];
-  const word = words.filter((w) => w[0] && w[1] > 0 && w[2] !== coreTrait).sort((a, b) => b[1] - a[1])[0];
-  return { title: `The ${word ? word[0] + " " : ""}${core}`, line };
+  const ok = words.filter((w) => w[1] > 0 && w[2] !== coreTrait).sort((a, b) => b[1] - a[1]);
+  const close = ok.filter((w) => w[1] >= ok[0][1] - 0.25);
+  const word = close.length ? close[pick(s.id, 2, close.length)][0] : "";
+
+  // Their home language goes in the middle, unless the core already is about languages.
+  const tongue = coreTrait === "langs" || coreTrait === "lang" ? (coreTrait === "lang" ? langWord(lang?.name) : null) : langWord(lang?.name);
+  return { title: ["The", word, tongue, core].filter(Boolean).join(" "), line };
 }
 
 /** The six numbers on the last card and on the saved image. */

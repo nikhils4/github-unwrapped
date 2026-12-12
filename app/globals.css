@@ -487,7 +487,9 @@ button.by-line { width: 100%; padding: calc(1.5 * var(--u)) 0; opacity: .75; cur
   border: 1.5px solid hsl(var(--h) 95% 72% / .65);
   background:
     radial-gradient(circle at 8% 0%, hsl(var(--h) 95% 60% / .5), transparent 55%),
-    linear-gradient(150deg, hsl(var(--h) 60% 20%), #0d0d12 55%, hsl(calc(var(--h) + 140) 55% 17%));
+    radial-gradient(circle at 100% 100%, hsl(var(--h2) 90% 55% / .38), transparent 50%),
+    linear-gradient(150deg, hsl(var(--h) 60% 20%), #0d0d12 55%, hsl(var(--h2) 55% 17%));
+  /* A second light in the far corner, in their other colour. */
   box-shadow: 0 calc(4 * var(--u)) calc(12 * var(--u)) rgba(0, 0, 0, .55), 0 0 calc(12 * var(--u)) hsl(var(--h) 95% 60% / .28);
   transform: rotateY(calc(var(--mx, 0) * 10deg)) rotateX(calc(var(--my, 0) * -10deg));
   transition: transform .5s var(--ease);

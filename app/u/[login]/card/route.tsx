@@ -11,7 +11,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ login: str
   const { login } = await params;
   const r = await loadStory(login);
   const s = r.state === "ok" ? r.stats : null;
-  const hue = s?.hue ?? 250, hue2 = (hue + 140) % 360;
+  const hue = s?.hue ?? 250, hue2 = s?.hue2 ?? 30;
   const mine = `hsl(${hue},95%,72%)`;
   const tiles = s ? summaryTiles(s).filter(([, l]) => l !== "Home language").slice(1, 4) : [];
   const title = s?.type.title ?? "GitHub, unwrapped.";

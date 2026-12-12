@@ -11,7 +11,7 @@ export async function makeImage(s: Stats, bars: number[] = []): Promise<Blob> {
   const display = css.getPropertyValue("--font-display").trim() || "system-ui", mono = css.getPropertyValue("--font-mono").trim() || "monospace";
   const F = (w: number, px: number) => `${w} ${px}px ${display}, system-ui, sans-serif`;
   const M = (px: number) => `600 ${px}px ${mono}, monospace`;
-  const h = s.hue, h2 = (h + 140) % 360;
+  const h = s.hue, h2 = s.hue2;
   const mine = `hsl(${h},95%,72%)`, paper = "#f5f2ea", soft = "rgba(245,242,234,.65)";
 
   // Backdrop: dark, lit by the person's own colour.
