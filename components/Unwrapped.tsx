@@ -20,7 +20,11 @@ function note(login: string) {
   } catch {}
   // Draw their link preview now, so it is ready by the time they share.
   fetch(`/u/${login.toLowerCase()}/card`, { priority: "low" } as RequestInit).catch(() => {});
-  fetch("/api/pulse", { method: "POST", body: JSON.stringify({ login }), headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
+  fetch("/api/pulse", { method: "POST", body: JSON.stringify({ login }), headers: { "Content-Type": "application/json" }, keepalive: true })
+    .then((r) => (r.ok && r.status !== 204 ? r.json() : null))
+    // Which country this visitor scores for in the race. Kept in their own browser only.
+    .then((c) => { if (c?.code) { localStorage.setItem("uw:country", JSON.stringify({ code: c.code, name: c.name || c.code })); dispatchEvent(new Event("uw:country")); } })
+    .catch(() => {});
 }
 
 /**

@@ -8,6 +8,8 @@ import { BACKERS, BackerLogo } from "@/lib/logos";
 import { REPO_URL } from "@/lib/site";
 import { nf } from "@/lib/format";
 import { usePulse } from "@/lib/usePulse";
+import { RaceTicker } from "./Race";
+import { raceBoard, standings } from "@/lib/race";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 
@@ -28,6 +30,19 @@ const TICKER = [
   ["User", "#1,024,025"], ["", "271 floppy disks"], ["Peak hour", "1 AM"], ["", "104 day streak"], ["", "49 quiet repos"],
   ["Speaks", "8 languages"], ["", "17 one day wonders"], ["Favourite word", "“backend”"], ["Here before", "99.7% of GitHub"],
 ];
+
+/** The strip under the hero: the country race once there is one, sample facts until then. */
+function Ticker() {
+  const data = usePulse();
+  if (standings(data, raceBoard(data)).length >= 3) return <RaceTicker />;
+  return (
+    <motion.div className="ticker-track" aria-hidden="true" animate={{ x: ["0%", "-50%"] }} transition={{ duration: 46, ease: "linear", repeat: Infinity }}>
+      {[...TICKER, ...TICKER].map(([label, val], i) => (
+        <span key={i}>{label} <b>{val}</b> ✦</span>
+      ))}
+    </motion.div>
+  );
+}
 
 function Letters({ text }: { text: string }) {
   return (
@@ -325,12 +340,8 @@ export default function Home({ onSubmit, busy, error, initial }: {
         <Deck />
       </div>
 
-      <motion.div className="ticker" aria-hidden="true" initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 1, duration: 0.8, ease: EASE }}>
-        <motion.div className="ticker-track" animate={{ x: ["0%", "-50%"] }} transition={{ duration: 46, ease: "linear", repeat: Infinity }}>
-          {[...TICKER, ...TICKER].map(([label, val], i) => (
-            <span key={i}>{label} <b>{val}</b> ✦</span>
-          ))}
-        </motion.div>
+      <motion.div className="ticker" onPointerDown={(e) => e.stopPropagation()} initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 1, duration: 0.8, ease: EASE }}>
+        <Ticker />
       </motion.div>
     </main>
 

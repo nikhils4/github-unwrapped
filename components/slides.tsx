@@ -5,6 +5,7 @@ import { DAY, compact, fit, fmtDate, hourLabel, nf, parseDay, plural, u } from "
 import { makeImage } from "@/lib/shareImage";
 import { REPO_URL, SITE_URL } from "@/lib/site";
 import { track } from "@/lib/track";
+import { RaceLine } from "./Race";
 import { summaryTiles, type Stats } from "@/lib/stats";
 
 export interface SlideDef {
@@ -162,6 +163,7 @@ function Actions({ stats, onClose }: { stats: Stats; onClose: () => void }) {
         <button type="button" onClick={copy}>{link}</button>
         <a href={liUrl} target="_blank" rel="noreferrer" onClick={(e) => post(e, setLi, "LinkedIn")}>{li}</a>
         <button type="button" onClick={copyBadge}>{badge}</button>
+        <a href={`/vs?a=${stats.login.toLowerCase()}`}>Compare</a>
         <button type="button" onClick={onClose}>Try another</button>
       </div>
     </>
@@ -523,6 +525,7 @@ export function buildSlides(s: Stats, onClose: () => void): SlideDef[] {
         <p className="p" data-a="">Nobody else gets this name, number and colour. Save it. Post it.</p>
       </div>
       <Actions stats={s} onClose={onClose} />
+      <RaceLine />
       <a className="star-btn late" data-a="" href={REPO_URL} target="_blank" rel="noreferrer">
         <span aria-hidden="true">★</span> Liked it? Star it on GitHub
       </a>

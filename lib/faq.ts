@@ -5,6 +5,8 @@ export const FAQ: [string, string][] = [
   ["Is it free? Do I need to log in?", "It is free and there is no login. It only reads what is already public on your GitHub profile."],
   ["Are private contributions counted?", "Only if you have turned on private contributions on your GitHub profile. Otherwise the story uses public activity only."],
   ["How do I share my GitHub Wrapped?", "The last card has buttons to save it as an image, copy your link, or post it to X and LinkedIn. Your link looks like gh-unwrapped.com/u/yourname and shows a preview card wherever you paste it."],
+  ["What is the country race?", "Every story opened scores one point for the country it was opened from. The race page ranks countries for the current week and for all time. A new race starts every Monday."],
+  ["Can I compare two GitHub profiles?", "Yes. Type two usernames in the head to head box, or open gh-unwrapped.com/vs/name/other, and it shows who is ahead on stars, contributions, streaks and more."],
   ["Is this made by GitHub?", "No. GitHub Unwrapped is an independent open source project and is not affiliated with GitHub."],
 ];
 

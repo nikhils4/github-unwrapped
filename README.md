@@ -42,6 +42,8 @@ Tap or click to move, hold to pause, or use the arrow keys.
 - **Organisation repos:** public repos under an organisation the person publicly belongs to are counted as their own when they are one of the three main authors. The eight most starred are checked.
 - **Background:** the moving grid is a canvas drawing of a contribution graph that reacts to the pointer.
 - **Live counter:** the globe and the story count live in Postgres. gh-unwrapped.com uses [Neon](https://neon.com). Only totals are kept: per country and per area about 100 km across, never who looked at what.
+- **Country race:** every story scores one for the country it was opened from. [gh-unwrapped.com/countries](https://gh-unwrapped.com/countries) ranks countries for the week (Monday to Monday, UTC) and for all time. The last card of a story shows where the visitor's country stands.
+- **Head to head:** `/vs/name/other` puts two profiles side by side on seven numbers and names a winner.
 
 ## Run it yourself
 

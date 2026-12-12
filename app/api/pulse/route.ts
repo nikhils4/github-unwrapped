@@ -12,11 +12,13 @@ export async function GET() {
 export async function POST(req: Request) {
   const login = String((await req.json().catch(() => ({}))).login || "");
   const token = process.env.GITHUB_TOKEN;
-  if (!token || !/^[a-z\d][a-z\d-]{0,38}$/i.test(login)) return new Response(null, { status: 204 });
+  const geo = geoFrom(req.headers);
+  const here = Response.json({ code: geo.code, name: geo.name }, { headers: { "Cache-Control": "no-store" } });
+  if (!token || !/^[a-z\d][a-z\d-]{0,38}$/i.test(login)) return here;
   try {
-    if (await exists(token, login)) await record(login, geoFrom(req.headers));
+    if (await exists(token, login)) await record(login, geo);
   } catch (e) {
     console.error("pulse failed", e instanceof Error ? e.message : e);
   }
-  return new Response(null, { status: 204 });
+  return here;
 }

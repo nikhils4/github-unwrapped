@@ -10,6 +10,8 @@ import { CARDS, FAQ, FEATURED } from "@/lib/faq";
 import { nf } from "@/lib/format";
 import { BACKERS, BackerLogo } from "@/lib/logos";
 import { AUTHOR, AUTHOR_URL, REPO_URL } from "@/lib/site";
+import { flag } from "@/lib/race";
+import { VsForm } from "./Versus";
 
 
 const reveal = {
@@ -19,7 +21,6 @@ const reveal = {
   transition: { type: "spring", bounce: 0.25, duration: 0.9 },
 } as const;
 
-const flag = (code: string) => (/^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map((c) => 127397 + c.charCodeAt(0))) : "🌍");
 const face = (login: string, size = 96) => `https://github.com/${login}.png?size=${size}`;
 
 type Pick = (login: string, at: { x: number; y: number }) => void;
@@ -100,6 +101,7 @@ function Pulse() {
             {data!.countries.length > 6 && (
               <button type="button" className="more" onClick={() => setAll(!all)}>{all ? "Show fewer" : `All ${data!.countries.length} countries`}</button>
             )}
+            <Link href="/countries" className="more race-link">See the country race →</Link>
           </>
         )}
       </motion.div>
@@ -136,6 +138,14 @@ export default function Sections({ onPick, busy }: { onPick: Pick; busy: boolean
             </motion.div>
           ))}
         </div>
+      </section>
+
+      <section className="band" aria-labelledby="vs-h">
+        <motion.div {...reveal}>
+          <p className="kicker">Head to head</p>
+          <h2 id="vs-h">Two profiles. One winner.</h2>
+        </motion.div>
+        <motion.div {...reveal}><VsForm /></motion.div>
       </section>
 
       <section className="band" aria-labelledby="cards-h">
