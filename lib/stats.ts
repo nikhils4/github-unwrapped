@@ -173,7 +173,9 @@ export function compute(d: Raw): Stats {
   // The contribution year.
   let year: Stats["year"] = null;
   if (d.days?.length) {
-    const days = d.days.filter((x) => +parseDay(x[0]) <= now);
+    // Cut off at the UTC date, so the server and every visitor count the same days.
+    const today = new Date(now).toISOString().slice(0, 10);
+    const days = d.days.filter((x) => x[0] <= today);
     let total = 0, best = days[0], run = 0, longest = 0, off = 0, weekend = 0;
     const byWd = Array<number>(7).fill(0);
     for (const x of days) {
@@ -359,10 +361,17 @@ function archetype(s: Omit<Stats, "type" | "edition" | "hue" | "hue2">) {
 
 /** The six numbers on the last card and on the saved image. */
 export function summaryTiles(s: Stats): [string, string][] {
+  // Under 100 stars the star tile gives way to a number that says more about them.
+  const active = s.year ? s.year.days.length - s.year.off : 0;
+  const third: [string, string] =
+    s.stars >= 100 ? [compact(s.stars), "Stars"]
+    : active ? [nf(active), plural(active, "Active day")]
+    : s.langCount >= 2 ? [nf(s.langCount), "Languages"]
+    : [compact(s.stars), "Stars"];
   const t: [string, string][] = [
     [s.yearsOn >= 1 ? s.yearsOn.toFixed(1) + " yrs" : nf(s.daysOn) + " days", "On GitHub"],
     [nf(s.ownCount), plural(s.ownCount, "Repo") + " built"],
-    [compact(s.stars), "Stars"],
+    third,
   ];
   if (s.langs[0]) t.push([s.langs[0].name, "Home language"]);
   if (s.year) t.push([compact(s.year.total), "Contributions"], [s.year.longest + " days", "Best streak"]);
