@@ -57,25 +57,26 @@ function Letters({ text }: { text: string }) {
 }
 
 /*
- * Who backs the project: one light bar with a turning rim of colour, every backer in it at once.
- * Wide screens show each name. Narrow screens show the logos, and one name at a time flips beside them.
+ * Who backs the project: one light bar with a turning rim of colour, every logo in it at once.
+ * One name at a time flips beside the logos, so the bar stays small as the list grows.
+ * Pointing at a logo shows its name and holds it there.
  */
 function Backers() {
   const [i, setI] = useState(0);
+  const [held, setHeld] = useState(false);
   useEffect(() => {
-    if (BACKERS.length < 2) return;
+    if (BACKERS.length < 2 || held) return;
     const t = setInterval(() => setI((n) => (n + 1) % BACKERS.length), 2800);
     return () => clearInterval(t);
-  }, []);
+  }, [held]);
   const on = BACKERS[i];
   if (!on) return <span />;
   return (
-    <div className="backer" style={{ "--brand": on.color } as React.CSSProperties} aria-label="Who backs this project">
+    <div className="backer" style={{ "--brand": on.color } as React.CSSProperties} aria-label="Who backs this project" onPointerLeave={() => setHeld(false)} onBlur={() => setHeld(false)}>
       <div className="backer-face">
         {BACKERS.map((b, k) => (
-          <a key={b.name} className={k === i ? "on" : ""} href={b.href} target="_blank" rel="noreferrer" aria-label={`${b.role} ${b.name}`} style={{ "--brand": b.color } as React.CSSProperties}>
+          <a key={b.name} className={k === i ? "on" : ""} href={b.href} target="_blank" rel="noreferrer" aria-label={`${b.role} ${b.name}`} style={{ "--brand": b.color } as React.CSSProperties} onPointerEnter={(e) => { if (e.pointerType === "mouse") { setI(k); setHeld(true); } }} onFocus={() => { setI(k); setHeld(true); }}>
             <BackerLogo b={b} />
-            <span className="backer-txt"><em>{b.role}</em><b>{b.name}</b></span>
           </a>
         ))}
         <a className="backer-now" href={on.href} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden="true">
