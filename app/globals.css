@@ -433,17 +433,11 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .tback svg, .tback img { width: 20px; height: 20px; flex: none; padding: 2.5px; box-sizing: border-box; background: var(--paper); border-radius: 50%; object-fit: contain; }
 .tback svg { fill: var(--brand); }
 
-/* The page's sections as tabs, top left on wide screens. */
-.tabs { display: none; }
 .below h2 { scroll-margin-top: 90px; }
-/* Wide screens: tabs in the corner instead of the backers bar, every backer named in the status bar. */
+/* Wide screens: no backers bar in the corner, every backer named in the status bar. */
 @media (min-width: 861px) {
   .top .backer { display: none; }
   .top .star { margin-left: auto; }
-  .tabs { display: inline-flex; gap: 2px; padding: 5px; border-radius: 13px; background: rgba(11, 11, 15, .5); border: 1px solid rgba(255, 255, 255, .14); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-family: var(--mono); font-size: 12.5px; }
-  .tabs a { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 9px; color: rgba(245, 242, 234, .8); text-decoration: none; white-space: nowrap; transition: background .2s, color .2s; }
-  .tabs a:hover { background: rgba(255, 255, 255, .1); color: var(--paper); }
-  .tabs i { font-style: normal; color: var(--lime); opacity: .8; }
   .tback { display: flex; }
   .tpane { padding: 24px 28px; }
   .tmain { padding: 34px 36px; }
