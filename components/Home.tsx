@@ -58,7 +58,7 @@ function Letters({ text }: { text: string }) {
 
 /*
  * Who backs the project, on narrow screens: one light bar with a turning rim of colour, every logo in it at once.
- * Wide screens hide this bar and show every name as a row of small pills above the headline (.backed).
+ * Wide screens hide this bar and name every backer in the terminal's status bar (Status).
  * One name at a time flips beside the logos, so the bar stays small as the list grows.
  * Pointing at a logo shows its name and holds it there.
  */
@@ -98,77 +98,45 @@ function Backers() {
   );
 }
 
-/* How many stories have been opened, right at the top. Tapping it goes to the globe. */
-function LiveNow() {
+/* Sample lines for the "your year" pane: the kind of thing a story says. */
+const YEAR = [
+  { c: "#ff8a73", before: "", b: "271", after: " floppy disks of code" },
+  { c: "#6dff8f", before: "", b: "104", after: " days in a row" },
+  { c: "#ff7ad9", before: "peak hour ", b: "1 AM", after: ", night owl" },
+  { c: "#ffd84d", before: "you are ", b: "The Marathoner", after: "" },
+];
+/* A made-up year of squares for the "contributions" pane. Seeded, so the server and the browser draw the same one. */
+const SQUARES = (() => {
+  let s = 11;
+  return Array.from({ length: 30 * 7 }, () => {
+    s = (s * 16807) % 2147483647;
+    const v = s / 2147483647;
+    return v < 0.3 ? 0 : v < 0.5 ? 1 : v < 0.7 ? 2 : v < 0.87 ? 3 : 4;
+  });
+})();
+
+/* The bar along the bottom of the terminal: stories opened so far (tap for the globe), and who backs the project. */
+function Status() {
   const data = usePulse();
-  if (!data || data.count < 10) return <p className="now" aria-hidden="true" />;
   return (
-    <motion.a className="now" href="#live" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }} onPointerDown={(e) => e.stopPropagation()}>
-      <i className="live" />
-      <b>{nf(data.count)}</b> stories unwrapped
-      <span> in {data.countries.length} countries</span>
-    </motion.a>
-  );
-}
-
-/* A stack of sample story cards that keeps dealing itself. */
-const DEPTH = [
-  { x: 0, y: 0, rotate: -4, scale: 1, opacity: 1 },
-  { x: 36, y: 16, rotate: 6, scale: 0.93, opacity: 1 },
-  { x: -32, y: 30, rotate: -10, scale: 0.86, opacity: 1 },
-  { x: 14, y: 42, rotate: 3, scale: 0.8, opacity: 0.9 },
-  { x: 0, y: 48, rotate: 0, scale: 0.76, opacity: 0 },
-];
-const CARDS = [
-  { theme: "blue", k: "The beginning", big: "#1,024,025", size: 44, p: "Here before 99.7% of GitHub." },
-  { theme: "tomato", k: "The output", big: "271", size: 120, p: "floppy disks of code." },
-  { theme: "night", k: "The clock", big: "Night owl", size: 60, p: "Peak hour: 1 AM." },
-  { theme: "forest", k: "The last 12 months", big: "104", size: 120, p: "days in a row." },
-  { theme: "sun", k: "You are", big: "The Marathoner", size: 46, p: "You do not miss." },
-];
-
-function Deck() {
-  const [order, setOrder] = useState(CARDS.map((_, i) => i));
-  const [flying, setFlying] = useState<number | null>(null);
-
-  const top = useRef(order[0]);
-  top.current = order[0];
-
-  useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let land = 0;
-    // Throw the top card off to the side, then tuck it in at the back.
-    const deal = setInterval(() => {
-      setFlying(top.current);
-      land = window.setTimeout(() => {
-        setOrder((o) => [...o.slice(1), o[0]]);
-        setFlying(null);
-      }, 420);
-    }, 2600);
-    return () => { clearInterval(deal); clearTimeout(land); };
-  }, []);
-
-  return (
-    <motion.div className="deck" aria-hidden="true" variants={rise}>
-      {CARDS.map((c, i) => {
-        const depth = order.indexOf(i);
-        return (
-          <motion.div
-            key={c.theme}
-            className="dcard"
-            data-theme={c.theme}
-            style={{ zIndex: 10 - depth }}
-            initial={{ opacity: 0, y: 120, rotate: 0, scale: 0.7 }}
-            animate={flying === i ? { x: 400, y: -30, rotate: 22, opacity: 0, scale: 1 } : DEPTH[depth]}
-            transition={flying === i ? { duration: 0.42, ease: "easeIn" } : { type: "spring", bounce: 0.3, duration: 0.95, delay: depth === 4 ? 0 : 0.03 * depth }}
-          >
-            <p className="dk">{c.k}</p>
-            <p className="db" style={{ fontSize: c.size }}>{c.big}</p>
-            <p className="dp">{c.p}</p>
-          </motion.div>
-        );
-      })}
-    </motion.div>
+    <div className="tstat" onPointerDown={(e) => e.stopPropagation()}>
+      {data && data.count >= 10 ? (
+        <a className="tcount" href="#live">
+          <i />
+          <b>{nf(data.count)}</b> stories unwrapped
+          <span> in {data.countries.length} countries</span>
+        </a>
+      ) : <span />}
+      <div className="tback" aria-label="Who backs this project">
+        <em>Backed by</em>
+        {BACKERS.map((b) => (
+          <a key={b.name} href={b.href} target="_blank" rel="noreferrer" aria-label={`${b.role} ${b.name}`} title={`${b.role} ${b.name}`} style={{ "--brand": b.color } as React.CSSProperties}>
+            <BackerLogo b={b} />
+            {b.name}
+          </a>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -251,8 +219,6 @@ export default function Home({ onSubmit, busy, error, initial }: {
       onPointerMove={(e) => {
         field.current?.point(...local(e.clientX, e.clientY));
         if (e.pointerType !== "mouse") return;
-        root.current!.style.setProperty("--mx", ((e.clientX / innerWidth) * 2 - 1).toFixed(3));
-        root.current!.style.setProperty("--my", ((e.clientY / innerHeight) * 2 - 1).toFixed(3));
         const c = centre(), dx = e.clientX - c.x, dy = e.clientY - c.y;
         const pull = Math.hypot(dx, dy) < 160;
         mx.set(pull ? dx * 0.28 : 0);
@@ -278,80 +244,82 @@ export default function Home({ onSubmit, busy, error, initial }: {
         </motion.a>
       </motion.header>
 
-      <div className="home-grid">
-        <div className="home-inner">
-          <motion.div className="backed" variants={rise} aria-label="Who backs this project" onPointerDown={(e) => e.stopPropagation()}>
-            <em>Backed by</em>
-            <div>
-              {BACKERS.map((b) => (
-                <a key={b.name} href={b.href} target="_blank" rel="noreferrer" aria-label={`${b.role} ${b.name}`} title={`${b.role} ${b.name}`} style={{ "--brand": b.color } as React.CSSProperties}>
-                  <BackerLogo b={b} />
-                  {b.name}
-                </a>
-              ))}
-            </div>
-          </motion.div>
-          <LiveNow />
-          <motion.h1 variants={title} aria-label="GitHub, unwrapped.">
-            <Letters text="GitHub," />
-            <br />
-            <em><Letters text="unwrapped." /></em>
-          </motion.h1>
-          <motion.p className="lede" variants={rise}>Your GitHub Wrapped, as a story. Type a username.</motion.p>
+      {/* The hero is one terminal: the prompt on the left, sample output in two panes, a status bar underneath. */}
+      <motion.div className="term" variants={rise}>
+        <div className="tgrid">
+          <div className="tpane tmain">
+            <motion.h1 variants={title} aria-label="GitHub, unwrapped.">
+              <Letters text="GitHub," />
+              <br />
+              <em><Letters text="unwrapped." /></em>
+            </motion.h1>
+            <p className="tlede"><span aria-hidden="true"># </span>Your GitHub Wrapped, as a story. Type a username.</p>
 
-          <motion.form
-            variants={rise}
-            noValidate
-            onSubmit={(e) => { e.preventDefault(); if (!busy) send(value); }}
-          >
-            <label className="field-box">
-              <span aria-hidden="true">@</span>
-              <input
-                ref={input}
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-                aria-label="GitHub username"
-                placeholder={hint}
-                maxLength={39}
-                autoComplete="off"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-              />
-            </label>
-            <motion.span className="nazar" aria-hidden="true" style={{ x: bx, y: by }}>🧿</motion.span>
-            <motion.button ref={button} id="goBtn" type="submit" disabled={busy} style={{ x: bx, y: by }} whileHover={{ scale: 1.06 }} whileTap={{ scale: 0.94 }}>
-              Unwrap
-            </motion.button>
-          </motion.form>
-
-          <motion.div className="msg-row" variants={rise}>
-            <motion.p
-              key={busy ? "b" + step : "e" + error}
-              id="msg"
-              className={`msg ${busy ? "busy" : error ? "err" : ""}`}
-              role="status"
-              aria-live="polite"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, ease: EASE }}
-            >
-              {busy ? LOADING[step] : error}
-            </motion.p>
-          </motion.div>
-
-          <motion.p className="tries" variants={rise}>
-            Or try
-            {SAMPLES.map((name) => (
-              <motion.button key={name} type="button" disabled={busy} whileHover={{ y: -3, scale: 1.05 }} whileTap={{ scale: 0.94 }} onClick={() => { setValue(name); send(name); }}>
-                {name}
+            <form className="tprompt" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy) send(value); }}>
+              <label>
+                <b aria-hidden="true">$</b>
+                <span aria-hidden="true">unwrap</span>
+                <i aria-hidden="true">@</i>
+                <input
+                  ref={input}
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                  aria-label="GitHub username"
+                  placeholder={hint}
+                  maxLength={39}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+              </label>
+              <motion.span className="nazar" aria-hidden="true" style={{ x: bx, y: by }}>🧿</motion.span>
+              <motion.button ref={button} id="goBtn" type="submit" disabled={busy} style={{ x: bx, y: by }} whileHover={{ scale: 1.06 }} whileTap={{ scale: 0.94 }}>
+                Unwrap <span aria-hidden="true">⏎</span>
               </motion.button>
-            ))}
-          </motion.p>
-        </div>
+            </form>
 
-        <Deck />
-      </div>
+            <div className="msg-row">
+              <motion.p
+                key={busy ? "b" + step : "e" + error}
+                id="msg"
+                className={`msg ${busy ? "busy" : error ? "err" : ""}`}
+                role="status"
+                aria-live="polite"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, ease: EASE }}
+              >
+                {busy ? LOADING[step] : error}
+              </motion.p>
+            </div>
+
+            <p className="tries">
+              or try:
+              {SAMPLES.map((name) => (
+                <motion.button key={name} type="button" disabled={busy} whileHover={{ y: -3, scale: 1.05 }} whileTap={{ scale: 0.94 }} onClick={() => { setValue(name); send(name); }}>
+                  {name}
+                </motion.button>
+              ))}
+            </p>
+          </div>
+
+          <div className="tpane tyear" aria-hidden="true">
+            <p className="tt">1: your year</p>
+            {YEAR.map((l, i) => (
+              <motion.p key={l.b} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 1.3 + i * 0.35, duration: 0.4, ease: EASE }}>
+                <i>●</i>{l.before}<b style={{ color: l.c }}>{l.b}</b>{l.after}
+              </motion.p>
+            ))}
+          </div>
+
+          <div className="tpane tsq" aria-hidden="true">
+            <p className="tt">2: contributions</p>
+            <div className="cg">{SQUARES.map((l, i) => <i key={i} data-l={l || undefined} />)}</div>
+          </div>
+        </div>
+        <Status />
+      </motion.div>
 
       <motion.div className="ticker" onPointerDown={(e) => e.stopPropagation()} initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 1, duration: 0.8, ease: EASE }}>
         <Ticker />
