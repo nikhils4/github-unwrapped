@@ -136,6 +136,8 @@ Error monitoring is sponsored by [Sentry](https://sentry.io), through their spon
 
 The domain is sponsored by [ChainPatrol](https://chainpatrol.com).
 
+Code review is sponsored by [Greptile](https://www.greptile.com), through their open source program.
+
 ## Contributing
 
 Issues and pull requests are welcome. Please read the [Code of Conduct](CODE_OF_CONDUCT.md).
