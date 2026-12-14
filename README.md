@@ -138,6 +138,8 @@ The domain is sponsored by [ChainPatrol](https://chainpatrol.com).
 
 Code review is sponsored by [Greptile](https://www.greptile.com), through their open source program.
 
+[![Greptile: The War on Bugs](https://www.greptile.com/badge.svg)](https://www.greptile.com/?utm_source=oss_badge&utm_medium=readme&utm_campaign=greptile_for_open_source)
+
 ## Contributing
 
 Issues and pull requests are welcome. Please read the [Code of Conduct](CODE_OF_CONDUCT.md).
