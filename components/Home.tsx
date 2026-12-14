@@ -58,7 +58,7 @@ function Letters({ text }: { text: string }) {
 
 /*
  * Who backs the project, on narrow screens: one light bar with a turning rim of colour, every logo in it at once.
- * Wide screens hide this bar and show every name in a row under the username box (.backed).
+ * Wide screens hide this bar and show every name as a row of small pills above the headline (.backed).
  * One name at a time flips beside the logos, so the bar stays small as the list grows.
  * Pointing at a logo shows its name and holds it there.
  */
@@ -280,6 +280,17 @@ export default function Home({ onSubmit, busy, error, initial }: {
 
       <div className="home-grid">
         <div className="home-inner">
+          <motion.div className="backed" variants={rise} aria-label="Who backs this project" onPointerDown={(e) => e.stopPropagation()}>
+            <em>Backed by</em>
+            <div>
+              {BACKERS.map((b) => (
+                <a key={b.name} href={b.href} target="_blank" rel="noreferrer" aria-label={`${b.role} ${b.name}`} title={`${b.role} ${b.name}`} style={{ "--brand": b.color } as React.CSSProperties}>
+                  <BackerLogo b={b} />
+                  {b.name}
+                </a>
+              ))}
+            </div>
+          </motion.div>
           <LiveNow />
           <motion.h1 variants={title} aria-label="GitHub, unwrapped.">
             <Letters text="GitHub," />
@@ -337,18 +348,6 @@ export default function Home({ onSubmit, busy, error, initial }: {
               </motion.button>
             ))}
           </motion.p>
-
-          <motion.div className="backed" variants={rise} aria-label="Who backs this project" onPointerDown={(e) => e.stopPropagation()}>
-            <em>Backed by</em>
-            <div>
-              {BACKERS.map((b) => (
-                <a key={b.name} href={b.href} target="_blank" rel="noreferrer" aria-label={`${b.role} ${b.name}`} title={`${b.role} ${b.name}`} style={{ "--brand": b.color } as React.CSSProperties}>
-                  <BackerLogo b={b} />
-                  {b.name}
-                </a>
-              ))}
-            </div>
-          </motion.div>
         </div>
 
         <Deck />
