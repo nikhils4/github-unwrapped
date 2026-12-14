@@ -103,8 +103,12 @@ const YEAR = [
   { c: "#ff8a73", before: "", b: "271", after: " floppy disks of code" },
   { c: "#6dff8f", before: "", b: "104", after: " days in a row" },
   { c: "#ff7ad9", before: "peak hour ", b: "1 AM", after: ", night owl" },
+  { c: "#7df9ff", before: "speaks ", b: "8", after: " languages" },
+  { c: "#c9b8ff", before: "", b: "49", after: " quiet repos" },
   { c: "#ffd84d", before: "you are ", b: "The Marathoner", after: "" },
 ];
+/* The sections further down the page, as tabs in the top left on wide screens. */
+const TABS = [["#live", "live"], ["#ex-h", "examples"], ["#vs-h", "head to head"], ["#cards-h", "the cards"], ["#faq-h", "questions"]];
 /* A made-up year of squares for the "contributions" pane. Seeded, so the server and the browser draw the same one. */
 const SQUARES = (() => {
   let s = 11;
@@ -237,6 +241,9 @@ export default function Home({ onSubmit, busy, error, initial }: {
         transition={{ delay: 0.8, duration: 0.7, ease: EASE }}
         onPointerDown={(e) => e.stopPropagation()}
       >
+        <nav className="tabs" aria-label="On this page">
+          {TABS.map(([href, label], i) => <a key={href} href={href}><i aria-hidden="true">{i + 1}</i>{label}</a>)}
+        </nav>
         <Backers />
         <motion.a className="star" href={REPO_URL} target="_blank" rel="noreferrer" whileHover={{ scale: 1.06, y: -2 }} whileTap={{ scale: 0.95 }}>
           <motion.span aria-hidden="true" animate={{ rotate: [0, 0, 72, 72], scale: [1, 1.35, 1.35, 1] }} transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 2.6, ease: "easeInOut" }}>★</motion.span>
@@ -307,7 +314,7 @@ export default function Home({ onSubmit, busy, error, initial }: {
           <div className="tpane tyear" aria-hidden="true">
             <p className="tt">1: your year</p>
             {YEAR.map((l, i) => (
-              <motion.p key={l.b} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 1.3 + i * 0.35, duration: 0.4, ease: EASE }}>
+              <motion.p key={l.b} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 1.3 + i * 0.28, duration: 0.4, ease: EASE }}>
                 <i>●</i>{l.before}<b style={{ color: l.c }}>{l.b}</b>{l.after}
               </motion.p>
             ))}
