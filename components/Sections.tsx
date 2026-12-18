@@ -198,6 +198,7 @@ export default function Sections({ onPick, busy }: { onPick: Pick; busy: boolean
           </div>
         )}
         <p className="quiet">Open source. Not affiliated with GitHub. By <a href={AUTHOR_URL} target="_blank" rel="noreferrer">{AUTHOR}</a>.</p>
+        <p className="quiet">Same author: <a href="https://uibeats.com/?utm_source=gh-unwrapped" target="_blank" rel="noreferrer">UI Beats</a>, free animated React components.</p>
       </footer>
     </div>
   );
